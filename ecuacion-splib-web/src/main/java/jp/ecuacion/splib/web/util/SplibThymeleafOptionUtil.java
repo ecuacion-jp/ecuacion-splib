@@ -61,7 +61,7 @@ public class SplibThymeleafOptionUtil {
    * </ul>
    */
   @SuppressWarnings("null")
-  private Map<String, List<String>> optionMap(String optionCsv,
+  private Map<String, List<String>> optionMap(@Nullable String optionCsv,
       @Nullable String duplicationCheckKey) {
 
     Map<String, List<String>> rtnMap = new HashMap<>();
@@ -116,7 +116,7 @@ public class SplibThymeleafOptionUtil {
   /**
    * Obtains map without checking duplication of keys.
    */
-  private Map<String, List<String>> optionMap(String optionCsv) {
+  private Map<String, List<String>> optionMap(@Nullable String optionCsv) {
     return optionMap(optionCsv, null);
   }
 
@@ -170,7 +170,7 @@ public class SplibThymeleafOptionUtil {
   /**
    * Returns if specified key exists in options.
    */
-  public boolean hasKey(String options, String key) {
+  public boolean hasKey(@Nullable String options, String key) {
     return optionMap(options).containsKey(key.toLowerCase(Locale.ROOT));
   }
 
@@ -181,7 +181,7 @@ public class SplibThymeleafOptionUtil {
    * @param key key
    * @return value
    */
-  public @Nullable String getValue(String options, String key) {
+  public @Nullable String getValue(@Nullable String options, String key) {
     String lowerCaseKey = key.toLowerCase(Locale.ROOT);
     Map<String, List<String>> map = optionMap(options, key);
 
@@ -198,7 +198,7 @@ public class SplibThymeleafOptionUtil {
    * @param defaultValue defaultValue
    * @return value
    */
-  public String getValueOrElse(String options, String key, String defaultValue) {
+  public String getValueOrElse(@Nullable String options, String key, String defaultValue) {
     if (hasKey(options, key)) {
       return java.util.Objects.requireNonNull(getValue(options, key));
 
@@ -219,7 +219,7 @@ public class SplibThymeleafOptionUtil {
    * @param key key
    * @return value
    */
-  public String[] getValues(String options, String key) {
+  public String[] getValues(@Nullable String options, String key) {
     String lowerCaseKey = key.toLowerCase(Locale.ROOT);
     Map<String, List<String>> map = optionMap(options);
 
@@ -235,7 +235,7 @@ public class SplibThymeleafOptionUtil {
   /**
    * Returns values in space separated format. It's supposed to be used for class attributes.
    */
-  public String getValuesInSpaceSeparetedFormat(String options, String key) {
+  public String getValuesInSpaceSeparetedFormat(@Nullable String options, String key) {
     return StringUtil.getSeparatedValuesString(getValues(options, key), " ");
   }
 
@@ -282,7 +282,7 @@ public class SplibThymeleafOptionUtil {
    *      When you want to list multiple strings of same meaning set xxx=yyy multiple times
    *      (like 'classappend=mt-3,classappend=mb-3'))</p>
    */
-  public @Nullable String getElementFromPsv(String options, String key, int psvIndex) {
+  public @Nullable String getElementFromPsv(@Nullable String options, String key, int psvIndex) {
     @Nullable
     String option = getValue(options, key);
     return getElementFromPsvNullable(option, psvIndex);
@@ -291,7 +291,7 @@ public class SplibThymeleafOptionUtil {
   /**
    * Returns getElementFromPsv or else.
    */
-  public String getElementFromPsvOrElse(String options, String key, int psvIndex,
+  public String getElementFromPsvOrElse(@Nullable String options, String key, int psvIndex,
       String defaultValue) {
     String element = getElementFromPsv(options, key, psvIndex);
     return element == null ? defaultValue : element;
@@ -300,8 +300,8 @@ public class SplibThymeleafOptionUtil {
   /**
    * Obtains an element from an array of psv strings.
    */
-  public @Nullable String getElementFromValuesOfPsv(String options, String key, int arrayIndex,
-      int psvIndex) {
+  public @Nullable String getElementFromValuesOfPsv(@Nullable String options, String key,
+      int arrayIndex, int psvIndex) {
     String[] array = getValues(options, key);
     if (array.length <= arrayIndex) {
       return null;
@@ -314,8 +314,8 @@ public class SplibThymeleafOptionUtil {
   /**
    * Obtains an element from an array of psv strings or else.
    */
-  public String getElementFromValuesOfPsvOrElse(String options, String key, int arrayIndex,
-      int psvIndex, String defaultValue) {
+  public String getElementFromValuesOfPsvOrElse(@Nullable String options, String key,
+      int arrayIndex, int psvIndex, String defaultValue) {
     String element = getElementFromValuesOfPsv(options, key, arrayIndex, psvIndex);
     return element == null ? defaultValue : element;
   }
