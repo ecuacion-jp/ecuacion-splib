@@ -54,6 +54,18 @@ class SplibThymeleafOptionUtilTest {
     assertThat(util.getValue(options, "a")).isEqualTo("b");
   }
 
+  /**
+   * Regression test: an option without "=" is trimmed in the same way as one with "=".
+   */
+  @Test
+  void keyWithoutValueIsTrimmed() {
+    String options = "a=b, required ,c = d";
+
+    assertThat(util.hasKey(options, "required")).isTrue();
+    assertThat(util.getValue(options, "required")).isNull();
+    assertThat(util.getValue(options, "c")).isEqualTo("d");
+  }
+
   @Test
   void valuesOfDuplicatedKey() {
     String options = "classappend=c1,required,classappend=c2";
