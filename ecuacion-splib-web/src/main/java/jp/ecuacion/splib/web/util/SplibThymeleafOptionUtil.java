@@ -71,11 +71,12 @@ public class SplibThymeleafOptionUtil {
       return rtnMap;
     }
 
-    @SuppressWarnings("unused")
-    String key = null;
-    String value = null;
     List<String> options = splitOptionCsv(optionCsv);
     for (String option : options) {
+      // key and value are declared per option so that an option without "=" (like "required")
+      // does not take over the value of the previous option.
+      String key;
+      String value = null;
       if (option.contains("=")) {
         key = StringUtils.trim(option.substring(0, option.indexOf("=")));
         value = StringUtils.trim(option.substring(option.indexOf("=") + 1));
