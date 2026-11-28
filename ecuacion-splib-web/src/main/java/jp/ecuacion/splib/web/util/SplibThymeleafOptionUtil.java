@@ -82,7 +82,7 @@ public class SplibThymeleafOptionUtil {
         value = StringUtils.trim(option.substring(option.indexOf("=") + 1));
 
       } else {
-        key = option;
+        key = StringUtils.trim(option);
       }
 
       // Ignore empty key because it happens and it's not bad.
