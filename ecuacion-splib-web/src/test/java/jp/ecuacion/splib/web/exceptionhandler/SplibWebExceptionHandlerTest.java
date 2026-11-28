@@ -586,7 +586,7 @@ class SplibWebExceptionHandlerTest {
     @Test
     void cveWithParameters__messageParametersPropagateToTheFinalMessage() {
       MessageParameters params = new MessageParameters()
-          .isMessageWithItemName(Boolean.FALSE)
+          .showsItemName(Boolean.FALSE)
           .messagePrefix("PREFIX-")
           .messagePostfix("-SUFFIX")
           .showsItemNamePath(false);

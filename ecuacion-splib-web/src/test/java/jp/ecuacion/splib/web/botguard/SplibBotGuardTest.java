@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Objects;
 import jp.ecuacion.lib.core.exception.ViolationException;
 import jp.ecuacion.splib.web.adminlogin.AdminLoginTestSupport.MutableClock;
@@ -84,7 +85,7 @@ class SplibBotGuardTest {
       String answer = captchaAnswer();
       clock.advance(Duration.ofSeconds(10));
 
-      assertThat(submit(" " + answer.toUpperCase() + " ")).isEqualTo(Result.PASSED);
+      assertThat(submit(" " + answer.toUpperCase(Locale.ROOT) + " ")).isEqualTo(Result.PASSED);
     }
 
     @Test
