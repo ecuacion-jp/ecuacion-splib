@@ -107,7 +107,9 @@
 				     maven-compiler-plugin comment for why those two are needed). Declared
 				     wholesale here rather than just adding to the inherited config, since
 				     Maven's plugin-management merge replaces a List-typed element (compilerArgs)
-				     wholesale rather than merging entry-by-entry. -->
+				     wholesale rather than merging entry-by-entry.
+				     InlineMeSuggester is disabled for the same reason as in
+				     ecuacion-lib-dependencies. -->
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-compiler-plugin</artifactId>
@@ -117,7 +119,7 @@
 							<arg>-XDcompilePolicy=simple</arg>
 							<arg>-XDshould-stop.ifError=FLOW</arg>
 							<arg>-XDaddTypeAnnotationsToSymbol=true</arg>
-							<arg>-Xplugin:ErrorProne -XepOpt:UnusedMethod:ExemptingMethodAnnotations=org.springframework.beans.factory.annotation.Autowired ${errorprone.extra.args} -Xep:NullAway:ERROR -XepOpt:NullAway:OnlyNullMarked=true</arg>
+							<arg>-Xplugin:ErrorProne -XepOpt:UnusedMethod:ExemptingMethodAnnotations=org.springframework.beans.factory.annotation.Autowired -Xep:InlineMeSuggester:OFF ${errorprone.extra.args} -Xep:NullAway:ERROR -XepOpt:NullAway:OnlyNullMarked=true</arg>
 							<arg>-Xlint:-requires-transitive-automatic</arg>
 						</compilerArgs>
 						<annotationProcessorPaths>
