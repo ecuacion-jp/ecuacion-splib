@@ -102,7 +102,7 @@ public class RedirectException extends RuntimeException {
    * Constructs a new instance.
    * 
    * <p>messageId and messageArgs are used both for message shown on the page and log message.<br>
-   *     English locale is always used for log messages.</p>
+   *     {@code Locale.ROOT} is always used for log messages.</p>
    * 
    * <p>Since hard to distinguish other constructors, messageArgs is not {@code String...},
    *     but {@code String[]}.</p>
@@ -117,7 +117,7 @@ public class RedirectException extends RuntimeException {
     this.redirectPath = redirectPath;
     this.logLevel = logLevel;
     this.logString =
-        PropertiesFileUtil.getMessage(Locale.ENGLISH, messageId, (Object[]) messageArgs);
+        PropertiesFileUtil.getMessage(Locale.ROOT, messageId, (Object[]) messageArgs);
     this.messageId = messageId;
     this.messageArgs = messageArgs;
   }
