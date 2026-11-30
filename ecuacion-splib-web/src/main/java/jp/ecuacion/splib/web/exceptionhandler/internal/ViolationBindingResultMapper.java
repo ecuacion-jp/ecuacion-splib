@@ -169,19 +169,11 @@ public class ViolationBindingResultMapper {
     } else {
       String pathStr = cv.getPropertyPath().toString();
       if (pathStr.isEmpty()) {
-        // Class-level constraint (propertyPath is empty): no field to attach the error to,
-        // unless a representativePropertyPath is available to stand in for it.
-        // ExceptionUtil.getMessageList cannot resolve an item name from an empty path
-        // (it throws RequireNonEmptyException inside Item.<init>), so we use the
-        // CV's already-interpolated message directly and register it as a global error.
-        // The error is always shown at the top regardless of the needsMsgAtTop setting.
-        addGlobalError(br, errorCode, cv.getMessage());
-        String[] representativePaths =
-            applyRepresentativePropertyPathFallback(new String[0], representativePropertyPath);
-        if (representativePaths.length > 0) {
-          addFieldError(br, representativePaths[0], cv.getMessage());
-        }
-        return representativePaths.length > 0; // at-each-item error added iff fallback resolved
+        // Class-level constraint placed at the root (propertyPath is empty): no field to attach
+        // the error to, unless a representativePropertyPath is available to stand in for it.
+        // It's not linked to any item, so the message is built by ExceptionUtil without item
+        // names, and it's shown at the top since no paths are resolved (see below).
+        propertyPaths = new String[] {};
       } else if (br.getTarget() instanceof SplibGeneralForm form) {
         // A plain ConstraintViolation's propertyPath is usually already fully qualified from
         // the form root (e.g. "rec.acc.mailAddress"), because the framework's real validation

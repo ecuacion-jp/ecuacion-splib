@@ -389,6 +389,32 @@ class ViolationBindingResultMapperTest {
   private static class ClassLevelBean {
   }
 
+  /** Same as {@link AlwaysFailClassLevel}, with a message key of ValidationMessages. */
+  @Retention(RetentionPolicy.RUNTIME)
+  @Target(ElementType.TYPE)
+  @Constraint(validatedBy = AlwaysFailClassLevelWithKeyValidator.class)
+  @interface AlwaysFailClassLevelWithKey {
+    String message() default "{jp.ecuacion.splib.web.test.ClassLevelWithKey.message}";
+
+    Class<?>[] groups() default {};
+
+    Class<? extends Payload>[] payload() default {};
+  }
+
+  /** Validator for {@link AlwaysFailClassLevelWithKey}; always returns {@code false}. */
+  public static class AlwaysFailClassLevelWithKeyValidator
+      implements ConstraintValidator<AlwaysFailClassLevelWithKey, Object> {
+    @Override
+    public boolean isValid(@Nullable Object value, @Nullable ConstraintValidatorContext context) {
+      return false;
+    }
+  }
+
+  /** Test bean annotated with {@link AlwaysFailClassLevelWithKey}. */
+  @AlwaysFailClassLevelWithKey
+  private static class ClassLevelWithKeyBean {
+  }
+
   // =========================================================================
   // Setup
   // =========================================================================
@@ -713,17 +739,13 @@ class ViolationBindingResultMapperTest {
   // =========================================================================
   // ConstraintViolation: class-level (propertyPath = "")
   //
-  // "Class-level CV" covers two different patterns, and only one of them
-  // actually reaches this early return:
+  // "Class-level CV" covers two different patterns:
   //
   // - Pattern B (tested here): a constraint whose validator does NOT implement
   //   ClassValidator, annotated directly on a class/record, producing a CV with
-  //   propertyPath="". addConstraintViolation's else-branch short-circuits on
-  //   pathStr.isEmpty() BEFORE addViolation() is ever called, using the CV's
-  //   already-interpolated message as-is (ExceptionUtil.getMessageList cannot
-  //   resolve an item name from an empty path - it would throw
-  //   RequireNonEmptyException inside Item.<init>). This path is unaffected by
-  //   the withItemName fix in addViolation() below.
+  //   propertyPath="". It's not linked to any item, so no property paths are resolved
+  //   and it falls back to a global error. The message is built by ExceptionUtil
+  //   (without item names) like the other violations, so the locale is applied.
   // - Pattern A: a constraint whose validator DOES implement ClassValidator
   //   (e.g. @AnyNotNull), even when placed at the class/root level (empty
   //   beanPath). This does NOT short-circuit - annotationPaths is guaranteed
@@ -767,11 +789,9 @@ class ViolationBindingResultMapperTest {
     }
 
     @Test
-    void atTop_only__usesRawConstraintMessage_unaffectedByWithItemNameFix() {
-      // Pattern B never reaches addViolation()'s withItemName logic at all - it always
-      // uses cv.getMessage() (AlwaysFailClassLevel's message() attribute, a plain string
-      // rather than a "{...}" bundle-key reference, so Hibernate Validator's interpolator
-      // returns it unchanged) regardless of the withItemName fix.
+    void atTop_only__usesConstraintMessage() {
+      // AlwaysFailClassLevel's message() attribute is a plain string rather than a "{...}"
+      // bundle-key reference, so it's shown as it is.
       BindingResult br = newBindingResult();
 
       ViolationBindingResultMapper.addViolationErrorsToBindingResult(classLevelCvOf(), br, false,
@@ -780,6 +800,20 @@ class ViolationBindingResultMapperTest {
       assertThat(br.getGlobalErrorCount()).isEqualTo(1);
       assertThat(br.getGlobalErrors().get(0).getDefaultMessage())
           .isEqualTo("jp.ecuacion.splib.web.test.violation1");
+    }
+
+    @Test
+    void atTop_only__messageIsBuiltForLocale() {
+      // The message is built by ExceptionUtil for the given locale,
+      // not the one interpolated by Hibernate Validator for the default locale.
+      BindingResult br = newBindingResult();
+
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(
+          new ViolationException(new Violations().validate(new ClassLevelWithKeyBean())), br,
+          false, true, Locale.JAPANESE);
+
+      assertThat(br.getGlobalErrorCount()).isEqualTo(1);
+      assertThat(br.getGlobalErrors().get(0).getDefaultMessage()).isEqualTo("フォームが不正です。");
     }
   }
 
