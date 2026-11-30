@@ -37,6 +37,8 @@ import jp.ecuacion.lib.core.util.internal.PropertiesFileUtilBundleReader;
 import jp.ecuacion.lib.core.violation.BusinessViolation;
 import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.lib.validation.constraints.AnyNotNull;
+import jp.ecuacion.lib.validation.constraints.LessThan;
+import jp.ecuacion.lib.validation.constraints.enums.TypeConversionFromString;
 import jp.ecuacion.splib.core.config.PropertiesFileUtilMessageSource;
 import jp.ecuacion.splib.core.record.SplibRecord;
 import jp.ecuacion.splib.web.form.SplibGeneralForm;
@@ -192,6 +194,40 @@ class ViolationBindingResultMapperTest {
     @SuppressWarnings("UnusedVariable")
     @Valid
     AnyNotNullRecord rec = new AnyNotNullRecord();
+  }
+
+  /**
+   * {@code SplibRecord} carrying {@code @LessThan} with {@code typeConversionFromString},
+   * whose validator designates the property whose value cannot be converted
+   * by {@code addPropertyNode(...)}.
+   */
+  @LessThan(propertyPath = "amount", baselinePropertyPath = "limit",
+      typeConversionFromString = TypeConversionFromString.NUMBER)
+  private static class LessThanRecord extends SplibRecord implements ItemContainer {
+    @SuppressWarnings({"UnusedVariable", "unused"})
+    String amount;
+    @SuppressWarnings({"UnusedVariable", "unused"})
+    String limit;
+
+    LessThanRecord(String amount, String limit) {
+      this.amount = amount;
+      this.limit = limit;
+    }
+
+    @Override
+    public Item @NonNull [] customizedItems() {
+      return new Item[] {};
+    }
+  }
+
+  private static class TestFormWithLessThanRecord extends SplibGeneralForm {
+    @SuppressWarnings("UnusedVariable")
+    @Valid
+    LessThanRecord rec;
+
+    TestFormWithLessThanRecord(String amount, String limit) {
+      rec = new LessThanRecord(amount, limit);
+    }
   }
 
   /**
@@ -876,6 +912,36 @@ class ViolationBindingResultMapperTest {
 
   @Nested
   class ConstraintViolation_ClassValidatorBased_SplibFormTarget_FullyQualifiedBeanPath {
+
+    @Test
+    void atItem__unconvertibleValue__fieldErrorOnlyOnThatProperty() {
+      // baselinePropertyPath "limit" cannot be converted:
+      // the error is on "rec.limit", not on "rec.amount" (the annotation's propertyPath)
+      TestFormWithLessThanRecord form = new TestFormWithLessThanRecord("500", "abc");
+      ViolationException ex = new ViolationException(new Violations().validate(form));
+      BindingResult br = new BeanPropertyBindingResult(form, "testFormWithLessThanRecord");
+
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(ex, br, true, false,
+          Locale.ROOT);
+
+      assertThat(br.getFieldErrorCount()).isEqualTo(1);
+      assertThat(br.getFieldErrors().get(0).getField()).isEqualTo("rec.limit");
+      assertThat(br.getFieldErrors().get(0).getDefaultMessage()).contains("must be a number");
+      assertThat(br.getGlobalErrorCount()).isEqualTo(1); // summary only
+    }
+
+    @Test
+    void atItem__comparisonViolation__fieldErrorOnAnnotationPropertyPath() {
+      TestFormWithLessThanRecord form = new TestFormWithLessThanRecord("500", "100");
+      ViolationException ex = new ViolationException(new Violations().validate(form));
+      BindingResult br = new BeanPropertyBindingResult(form, "testFormWithLessThanRecord");
+
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(ex, br, true, false,
+          Locale.ROOT);
+
+      assertThat(br.getFieldErrorCount()).isEqualTo(1);
+      assertThat(br.getFieldErrors().get(0).getField()).isEqualTo("rec.amount");
+    }
 
     @Test
     void atItem__fieldErrorOnFullyQualifiedPath_withSummary() {
