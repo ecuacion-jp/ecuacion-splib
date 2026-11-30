@@ -16,10 +16,7 @@
 package jp.ecuacion.splib.web.exceptionhandler.internal;
 
 import jakarta.validation.ConstraintViolation;
-import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -29,6 +26,7 @@ import jp.ecuacion.lib.core.exception.ViolationException;
 import jp.ecuacion.lib.core.item.ItemContainer;
 import jp.ecuacion.lib.core.jakartavalidation.constraints.ClassValidator;
 import jp.ecuacion.lib.core.util.ExceptionUtil;
+import jp.ecuacion.lib.core.util.ItemUtil;
 import jp.ecuacion.lib.core.util.PropertiesFileUtil;
 import jp.ecuacion.lib.core.util.PropertyPathUtil;
 import jp.ecuacion.lib.core.violation.BusinessViolation;
@@ -144,17 +142,17 @@ public class ViolationBindingResultMapper {
     boolean anyPathNotFound = false;
 
     if (isClassValidatorConstraint(cv)) {
-      String beanPath = cv.getPropertyPath().toString();
-      String[] annotationPaths =
-          getPropertyPathsFromAnnotation(cv.getConstraintDescriptor().getAnnotation());
-      // annotationPaths is guaranteed non-empty by MultiplePropertyPathsValidator.initialize(),
-      // so no length check is needed here.
-      // beanPath is the path (already fully qualified from the form root, e.g. "cloudService"
-      // for a ClassValidator on a @Valid-cascaded nested record) at which the ClassValidator's
-      // target object was found; when non-empty, beanPath + "." + path is therefore usually
+      // ItemUtil decides the items in the same way as the messages built by ExceptionUtil:
+      // the annotation's propertyPath attribute prefixed with the path to the bean
+      // (cv.getPropertyPath(), already fully qualified from the form root, e.g. "cloudService"
+      // for a ClassValidator on a @Valid-cascaded nested record), so the result is usually
       // already fully qualified too (e.g. "cloudService.awsAccessKeyId").
-      String[] paths = beanPath.isEmpty() ? annotationPaths
-          : Arrays.stream(annotationPaths).map(p -> beanPath + "." + p).toArray(String[]::new);
+      // When the validator designated a property by addPropertyNode(...) (like a value
+      // which cannot be converted by @LessThan with typeConversionFromString),
+      // only that property is returned.
+      // The paths are guaranteed non-empty by MultiplePropertyPathsValidator.initialize(),
+      // so no length check is needed here.
+      String[] paths = ItemUtil.getItemPropertyPaths(cv);
 
       if (br.getTarget() instanceof SplibGeneralForm form) {
         // For SplibGeneralForm targets, verify each path exists in the form records.
@@ -214,19 +212,6 @@ public class ViolationBindingResultMapper {
   private static boolean isClassValidatorConstraint(ConstraintViolation<?> cv) {
     return cv.getConstraintDescriptor().getConstraintValidatorClasses().stream()
         .anyMatch(c -> ClassValidator.class.isAssignableFrom(c));
-  }
-
-  private static String[] getPropertyPathsFromAnnotation(Annotation annotation) {
-    try {
-      Method method = annotation.annotationType().getMethod("propertyPath");
-      Object result = method.invoke(annotation);
-      if (result instanceof String[] paths) {
-        return paths;
-      }
-    } catch (NoSuchMethodException | InvocationTargetException | IllegalAccessException ignored) {
-      // annotation doesn't have propertyPath attribute
-    }
-    return new String[] {};
   }
 
   /**
