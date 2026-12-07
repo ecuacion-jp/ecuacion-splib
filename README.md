@@ -23,6 +23,7 @@ and accelerate development of business applications.
 - `ecuacion-splib-batch` — Spring Batch (job and step listeners)
 - `ecuacion-splib-cli` — Lightweight foundation for one-shot CUI apps (no Spring Batch)
 - `ecuacion-splib-rest` — REST API (exception handling, Spring Security configuration)
+- `ecuacion-validation-spring-boot-starter` — Makes the validators and messages of `ecuacion-lib-validation` work with Spring's `@Valid` (usable without the other modules)
 
 `ecuacion-splib` uses `Spring Boot 4`. `ecuacion-lib` and other ecuacion libraries,
 utilities and apps use `Jakarta EE 11` for compatibility.

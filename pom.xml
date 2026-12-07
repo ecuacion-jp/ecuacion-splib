@@ -246,6 +246,11 @@
 				<artifactId>ecuacion-splib-web-markdown</artifactId>
 				<version>${ecuacion-splib.version}</version>
 			</dependency>
+			<dependency>
+				<groupId>jp.ecuacion.splib</groupId>
+				<artifactId>ecuacion-validation-spring-boot-starter</artifactId>
+				<version>${ecuacion-splib.version}</version>
+			</dependency>
 
 			<!-- 3rd party: optional dependencies of splib modules, managed here so that apps using
 			     them can add them without a version -->
@@ -270,6 +275,7 @@
 		<module>ecuacion-splib-web-jpa</module>
 		<module>ecuacion-splib-web-markdown</module>
 		<module>ecuacion-splib-rest</module>
+		<module>ecuacion-validation-spring-boot-starter</module>
 	</modules>
 
 </project>
