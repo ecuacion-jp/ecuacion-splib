@@ -126,13 +126,21 @@
 					</executions>
 				</plugin>
 
-				<!-- maven-compiler-plugin: -parameters / -Xlint.
+				<!-- maven-compiler-plugin: -parameters / -Xlint / annotation processor.
 				       - -parameters: required by Spring 6+ for @RequestParam / @PathVariable
 				         parameter name resolution. This affects bytecode your own controller
 				         classes need, not just splib's.
 				       - -Xlint:-requires-transitive-automatic: silences a compiler warning
 				         triggered by JPMS automatic modules that Spring Boot dependencies
-				         expose transitively. -->
+				         expose transitively.
+				       - ecuacion-lib-validation-processor: checks the property paths of the
+				         constraints of ecuacion-lib-validation (like propertyPath = "checkIn")
+				         at compile time, so a typo or a renamed field is a compile error.
+				         Since annotationProcessorPaths is specified, annotation processors on the
+				         classpath are not used. When your application uses another annotation
+				         processor (like Lombok), add it in your pom.xml with
+				         <annotationProcessorPaths combine.children="append">, so that this one
+				         is kept. -->
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-compiler-plugin</artifactId>
@@ -141,6 +149,13 @@
 							<arg>-parameters</arg>
 							<arg>-Xlint:-requires-transitive-automatic</arg>
 						</compilerArgs>
+						<annotationProcessorPaths>
+							<path>
+								<groupId>jp.ecuacion.lib</groupId>
+								<artifactId>ecuacion-lib-validation-processor</artifactId>
+								<version>${ecuacion-lib.version}</version>
+							</path>
+						</annotationProcessorPaths>
 					</configuration>
 				</plugin>
 
