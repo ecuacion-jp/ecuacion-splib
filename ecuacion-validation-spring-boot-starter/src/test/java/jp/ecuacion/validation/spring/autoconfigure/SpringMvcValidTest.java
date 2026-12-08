@@ -58,7 +58,7 @@ class SpringMvcValidTest {
 
   private static final String EXPECTED =
       "checkIn: must be less than the value of 'Check-out date' / "
-      + "companyName: needs to be not empty when 'Corporate booking' is ON";
+      + "companyName: needs to be not empty when 'Corporate booking' is selected";
 
   @Autowired
   private WebApplicationContext context;
@@ -103,7 +103,7 @@ class SpringMvcValidTest {
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
     assertThat(body).startsWith("checkIn: Failed to convert")
-        .endsWith("companyName: needs to be not empty when 'Corporate booking' is ON")
+        .endsWith("companyName: needs to be not empty when 'Corporate booking' is selected")
         .doesNotContain("must be less than");
   }
 

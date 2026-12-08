@@ -48,7 +48,7 @@ String book(@Valid @ModelAttribute BookingForm form, BindingResult bindingResult
 `bindingResult` has field errors like:
 
 - `checkIn`: `must be less than the value of 'Check-out date'`
-- `companyName`: `needs to be not empty when 'Corporate booking' is ON`
+- `companyName`: `needs to be not empty when 'Corporate booking' is selected`
 
 ### Properties
 
