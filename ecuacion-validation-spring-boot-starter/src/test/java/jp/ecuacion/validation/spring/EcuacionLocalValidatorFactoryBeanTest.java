@@ -141,7 +141,7 @@ class EcuacionLocalValidatorFactoryBeanTest {
       BindingResult br = validate(BookingForm.invalidCrossField(), "bookingForm");
 
       assertThat(Objects.requireNonNull(br.getFieldError("checkIn")).getDefaultMessage())
-          .isEqualTo("「チェックアウト日」より小さい値にしてください");
+          .isEqualTo("「チェックアウト日」より小さな値にしてください");
     }
 
     @Test
