@@ -43,7 +43,7 @@ class EcuacionLocalValidatorFactoryBeanTest {
   private static final String LESS_THAN_MESSAGE_WITH_ITEM_NAMES =
       "'Check-in date' must be less than the value of 'Check-out date'.";
   private static final String NOT_EMPTY_WHEN_MESSAGE =
-      "needs to be not empty when 'Corporate booking' is ON";
+      "needs to be not empty when 'Corporate booking' is selected";
 
   @BeforeEach
   void setLocale() {
