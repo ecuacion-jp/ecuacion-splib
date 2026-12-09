@@ -55,6 +55,7 @@ String book(@Valid @ModelAttribute BookingForm form, BindingResult bindingResult
 | Key | Default | Description |
 | --- | --- | --- |
 | `jp.ecuacion.validation.spring.global-errors-with-item-names` | `false` | When `true`, a global error with item names (like `'Check-in date' must be less than the value of 'Check-out date'.`) is also registered for a violation linked to items, so that all the messages can be shown at the top of the page. |
+| `jp.ecuacion.validation.spring.error-order` | `none` | The order in which the errors are registered to `BindingResult` (and returned by `getGlobalErrors()` / `#fields.globalErrors()`). With `none`, the order Jakarta Validation returns the violations in, as Spring's standard validator does; it may change with the input values or the locale. With `declaration`, the order of the declarations of the fields the errors are linked to, following nested beans, lists and maps (like `address.zipCode` and `rooms[0].type`); errors not linked to any field come last. |
 
 ## Dependent Ecuacion Libraries
 

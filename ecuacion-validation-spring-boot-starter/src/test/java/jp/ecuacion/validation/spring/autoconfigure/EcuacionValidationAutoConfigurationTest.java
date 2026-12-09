@@ -22,6 +22,7 @@ import java.time.LocalDate;
 import java.util.Locale;
 import jp.ecuacion.lib.validation.constraints.LessThan;
 import jp.ecuacion.validation.spring.EcuacionLocalValidatorFactoryBean;
+import jp.ecuacion.validation.spring.ErrorOrderForm;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +35,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.FieldError;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 /** Tests for {@link EcuacionValidationAutoConfiguration}. */
@@ -107,6 +109,20 @@ class EcuacionValidationAutoConfigurationTest {
 
           assertThat(br.getFieldErrorCount()).isEqualTo(1);
           assertThat(br.getGlobalErrorCount()).isEqualTo(1);
+        });
+  }
+
+  @Test
+  @DisplayName("error-order=declaration: errors in the order of the declarations of the fields")
+  void errorOrder() {
+    runner.withPropertyValues(EcuacionValidationAutoConfiguration.PROP_KEY_ERROR_ORDER
+        + "=declaration").run(context -> {
+          ErrorOrderForm form = new ErrorOrderForm();
+          BeanPropertyBindingResult br = new BeanPropertyBindingResult(form, "errorOrderForm");
+          context.getBean(EcuacionLocalValidatorFactoryBean.class).validate(form, br);
+
+          assertThat(br.getFieldErrors().stream().map(FieldError::getField).toList())
+              .startsWith("code", "name", "address.zipCode", "address.city");
         });
   }
 
