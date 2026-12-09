@@ -25,6 +25,7 @@ import jp.ecuacion.lib.core.jakartavalidation.constraints.MultiplePropertyPathsV
 import jp.ecuacion.lib.core.util.ConstraintViolationUtil;
 import jp.ecuacion.lib.core.util.ExceptionUtil;
 import jp.ecuacion.lib.core.util.ItemUtil;
+import jp.ecuacion.lib.core.violation.Violations;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -62,6 +63,8 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
  *     they are linked to, sorted by
  *     {@link ConstraintViolationUtil#sortByDeclarationOrder(java.util.Collection)}
  *     (see {@link #setErrorOrder(ErrorOrder)}).</li>
+ * <li>With {@link #setShowItemNamePath(boolean)}, the item names in the messages are shown
+ *     with the item names of their paths (useful for nested beans and lists).</li>
  * <li>As Spring's standard validator does, no error is registered for a field
  *     whose value failed to be bound, and the original {@link ConstraintViolation}
  *     can be obtained by {@code error.unwrap(ConstraintViolation.class)}.</li>
@@ -86,6 +89,8 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
   private boolean globalErrorsWithItemNames;
 
   private ErrorOrder errorOrder = ErrorOrder.NONE;
+
+  private boolean showItemNamePath;
 
   /**
    * Constructs a new instance.
@@ -116,6 +121,22 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
    */
   public void setErrorOrder(ErrorOrder errorOrder) {
     this.errorOrder = errorOrder;
+  }
+
+  /**
+   * Sets whether the item names in the messages are shown with the item names of their paths,
+   *     like {@code 'Product code' in element 2 of 'Order lines'}.
+   *
+   * <p>It's set to {@link Violations.MessageParameters#showsItemNamePath(boolean)} 
+   *     to build the messages, both of the field errors and the global errors.
+   *     It's useful when the target has nested beans or lists,
+   *     since the item name alone does not tell which element it belongs to.
+   *     The default value is {@code false}.</p>
+   *
+   * @param showItemNamePath {@code true} to show the item names of the paths
+   */
+  public void setShowItemNamePath(boolean showItemNamePath) {
+    this.showItemNamePath = showItemNamePath;
   }
 
   /**
@@ -168,8 +189,8 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
    *     object (not converted, or rooted at the target itself).</p>
    */
   @SuppressWarnings({"unchecked", "ReferenceEquality"})
-  private @Nullable ConstraintViolation<Object> rootAtTarget(
-      ConstraintViolation<Object> violation, Errors errors) {
+  private @Nullable ConstraintViolation<Object> rootAtTarget(ConstraintViolation<Object> violation,
+      Errors errors) {
     ConstraintViolation<?> converted = ConstraintViolationUtil.toBeanViolation(violation);
     if (converted == violation) {
       return violation;
@@ -189,8 +210,7 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
    *     used to build messages and decide the fields
    */
   private void processConstraintViolation(ConstraintViolation<Object> violation,
-      ConstraintViolation<Object> rooted, Errors errors, Set<String> failedFields,
-      Locale locale) {
+      ConstraintViolation<Object> rooted, Errors errors, Set<String> failedFields, Locale locale) {
     String errorCode = determineErrorCode(violation.getConstraintDescriptor());
     List<@NonNull String> linkedFields = determineFields(rooted);
     List<@NonNull String> fields =
@@ -223,9 +243,9 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
    *     and an empty list is returned when it's empty (the root bean itself).</p>
    */
   private List<@NonNull String> determineFields(ConstraintViolation<Object> violation) {
-    boolean isMultiplePropertyPathsValidator = violation.getConstraintDescriptor()
-        .getConstraintValidatorClasses().stream()
-        .anyMatch(MultiplePropertyPathsValidator.class::isAssignableFrom);
+    boolean isMultiplePropertyPathsValidator =
+        violation.getConstraintDescriptor().getConstraintValidatorClasses().stream()
+            .anyMatch(MultiplePropertyPathsValidator.class::isAssignableFrom);
 
     if (isMultiplePropertyPathsValidator) {
       return List.of(ItemUtil.getItemPropertyPaths(violation));
@@ -237,7 +257,8 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
 
   private String getMessage(ConstraintViolation<Object> violation, Locale locale,
       boolean showsItemName) {
-    return String.join(" ", ExceptionUtil.getMessageList(Set.of(violation), locale, showsItemName));
+    return String.join(" ", ExceptionUtil.getMessageList(Set.of(violation), locale, showsItemName,
+        Violations.newMessageParameters().showsItemNamePath(showItemNamePath)));
   }
 
   private void addFieldError(ConstraintViolation<Object> violation,
