@@ -279,8 +279,8 @@ public abstract class SplibWebExceptionHandler {
     Locale locale = LocaleContextHolder.getLocale();
     MessageParameters params = violations.messageParameters();
 
-    List<@NonNull ConstraintViolation<?>> sortedCvs =
-        ViolationBindingResultMapper.sortedConstraintViolations(violations);
+    // Kept in the order of Violations (see ViolationBindingResultMapper).
+    List<@NonNull ConstraintViolation<?>> sortedCvs = violations.getConstraintViolations();
     List<String> errorMessages = new ArrayList<>();
     for (ConstraintViolation<?> cv : sortedCvs) {
       String prefix = withMessageKey

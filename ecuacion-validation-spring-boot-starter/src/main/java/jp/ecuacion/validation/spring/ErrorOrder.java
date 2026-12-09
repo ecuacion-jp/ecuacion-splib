@@ -36,24 +36,14 @@ public enum ErrorOrder {
   /**
    * Registers the errors in the order of the declarations of the fields they are linked to.
    *
-   * <p>The property path of the field (like {@code address.zipCode} or
-   *     {@code rooms[0].type}) is compared level by level: a property by the order of
-   *     the declarations of the fields in the class of the value at that level
-   *     (the fields of a superclass first), an element of a list or an array by its index,
-   *     and an element of a map by its key as a string.
-   *     A property without a field (only with a getter) comes after the fields at that level.
-   *     A violation linked to more than one field (like {@code @AnyNotEmpty}) is placed at
-   *     the first of them, and violations not linked to any field come last.
-   *     Sorting never drops an error: when the position of a field cannot be decided
-   *     (like a path which cannot be followed), the error is placed after the others.
-   *     The errors at the same position (including those placed last) are sorted by
-   *     the property paths of the fields and then by the message templates,
-   *     so the errors of the same field are always next to each other
-   *     and the order is the same every time.</p>
-   *
-   * <p>The order of the fields is obtained by {@link Class#getDeclaredFields()}, which returns
-   *     them in the order of the declarations in the major JVMs, though the Java specification
-   *     does not guarantee it.</p>
+   * <p>The violations are sorted by
+   *     {@code ConstraintViolationUtil#sortByDeclarationOrder(Collection)} of ecuacion-lib:
+   *     the property path of the field (like {@code address.zipCode} or {@code rooms[0].type})
+   *     is compared level by level, following child beans, lists and maps.
+   *     A violation of a class-level validator like {@code @LessThan} is placed at the field
+   *     designated by {@code propertyPath}, and violations not linked to any field come last.
+   *     Sorting never drops an error, and the errors of the same field are always next to
+   *     each other. See the method for details.</p>
    */
   DECLARATION
 }
