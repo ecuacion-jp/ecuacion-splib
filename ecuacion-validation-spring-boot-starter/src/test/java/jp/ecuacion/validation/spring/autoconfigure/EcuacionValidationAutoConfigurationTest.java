@@ -24,6 +24,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import jp.ecuacion.lib.validation.constraints.LessThan;
+import jp.ecuacion.lib.validation.constraints.NotEmptyWhen;
 import jp.ecuacion.validation.spring.EcuacionLocalValidatorFactoryBean;
 import jp.ecuacion.validation.spring.ErrorOrderForm;
 import org.jspecify.annotations.Nullable;
@@ -73,12 +74,14 @@ class EcuacionValidationAutoConfigurationTest {
   record Order(@Valid List<OrderLine> lines) {
 
     static Order invalid() {
-      return new Order(List.of(new OrderLine("A-1"), new OrderLine("")));
+      return new Order(List.of(new OrderLine("A-1", false, null), new OrderLine("B-2", true, "")));
     }
   }
 
   /** Is a line of an order. */
-  record OrderLine(@NotEmpty String productCode) {
+  @NotEmptyWhen(propertyPath = "giftMessage", conditionPropertyPath = "gift",
+      conditionValueBoolean = true)
+  record OrderLine(@NotEmpty String productCode, boolean gift, @Nullable String giftMessage) {
   }
 
   @Test
@@ -151,8 +154,9 @@ class EcuacionValidationAutoConfigurationTest {
           BeanPropertyBindingResult br = new BeanPropertyBindingResult(Order.invalid(), "order");
           context.getBean(EcuacionLocalValidatorFactoryBean.class).validate(Order.invalid(), br);
 
-          assertThat(br.getGlobalErrors()).singleElement().extracting(ObjectError::getDefaultMessage)
-              .isEqualTo("'Product code' must not be empty.");
+          assertThat(br.getGlobalErrors()).singleElement()
+              .extracting(ObjectError::getDefaultMessage)
+              .isEqualTo("'Gift message' must not be empty when 'Gift wrapping' is true.");
         });
   }
 
@@ -166,10 +170,15 @@ class EcuacionValidationAutoConfigurationTest {
           BeanPropertyBindingResult br = new BeanPropertyBindingResult(Order.invalid(), "order");
           context.getBean(EcuacionLocalValidatorFactoryBean.class).validate(Order.invalid(), br);
 
-          assertThat(br.getFieldErrors()).singleElement().extracting(FieldError::getField)
-              .isEqualTo("lines[1].productCode");
-          assertThat(br.getGlobalErrors()).singleElement().extracting(ObjectError::getDefaultMessage)
-              .isEqualTo("'Product code' in element 2 of 'Order lines' must not be empty.");
+          // The messages of the field errors are shown next to the item: no paths.
+          assertThat(br.getFieldErrors()).singleElement()
+              .satisfies(e -> assertThat(e.getField()).isEqualTo("lines[1].giftMessage"))
+              .extracting(FieldError::getDefaultMessage)
+              .isEqualTo("must not be empty when 'Gift wrapping' is true");
+          assertThat(br.getGlobalErrors()).singleElement()
+              .extracting(ObjectError::getDefaultMessage)
+              .isEqualTo("'Gift message' in element 2 of 'Order lines' must not be empty when "
+                  + "'Gift wrapping' in element 2 of 'Order lines' is true.");
         });
   }
 
