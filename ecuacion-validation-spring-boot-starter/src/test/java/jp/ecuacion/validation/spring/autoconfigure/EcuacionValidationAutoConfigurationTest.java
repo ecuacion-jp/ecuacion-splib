@@ -17,8 +17,11 @@ package jp.ecuacion.validation.spring.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import jakarta.validation.Valid;
 import jakarta.validation.Validator;
+import jakarta.validation.constraints.NotEmpty;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Locale;
 import jp.ecuacion.lib.validation.constraints.LessThan;
 import jp.ecuacion.validation.spring.EcuacionLocalValidatorFactoryBean;
@@ -36,6 +39,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
+import org.springframework.validation.ObjectError;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 /** Tests for {@link EcuacionValidationAutoConfiguration}. */
@@ -63,6 +67,18 @@ class EcuacionValidationAutoConfigurationTest {
     static Booking invalid() {
       return new Booking(LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 8));
     }
+  }
+
+  /** Is an order with an invalid line, to test the item names of paths. */
+  record Order(@Valid List<OrderLine> lines) {
+
+    static Order invalid() {
+      return new Order(List.of(new OrderLine("A-1"), new OrderLine("")));
+    }
+  }
+
+  /** Is a line of an order. */
+  record OrderLine(@NotEmpty String productCode) {
   }
 
   @Test
@@ -123,6 +139,37 @@ class EcuacionValidationAutoConfigurationTest {
 
           assertThat(br.getFieldErrors().stream().map(FieldError::getField).toList())
               .startsWith("code", "name", "address.zipCode", "address.city");
+        });
+  }
+
+  @Test
+  @DisplayName("show-item-name-path not set: the item name alone")
+  void showItemNamePathNotSet() {
+    runner.withPropertyValues(
+        EcuacionValidationAutoConfiguration.PROP_KEY_GLOBAL_ERRORS_WITH_ITEM_NAMES + "=true")
+        .run(context -> {
+          BeanPropertyBindingResult br = new BeanPropertyBindingResult(Order.invalid(), "order");
+          context.getBean(EcuacionLocalValidatorFactoryBean.class).validate(Order.invalid(), br);
+
+          assertThat(br.getGlobalErrors()).singleElement().extracting(ObjectError::getDefaultMessage)
+              .isEqualTo("'Product code' must not be empty.");
+        });
+  }
+
+  @Test
+  @DisplayName("show-item-name-path=true: the item names of the path are also shown")
+  void showItemNamePath() {
+    runner.withPropertyValues(
+        EcuacionValidationAutoConfiguration.PROP_KEY_GLOBAL_ERRORS_WITH_ITEM_NAMES + "=true",
+        EcuacionValidationAutoConfiguration.PROP_KEY_SHOW_ITEM_NAME_PATH + "=true")
+        .run(context -> {
+          BeanPropertyBindingResult br = new BeanPropertyBindingResult(Order.invalid(), "order");
+          context.getBean(EcuacionLocalValidatorFactoryBean.class).validate(Order.invalid(), br);
+
+          assertThat(br.getFieldErrors()).singleElement().extracting(FieldError::getField)
+              .isEqualTo("lines[1].productCode");
+          assertThat(br.getGlobalErrors()).singleElement().extracting(ObjectError::getDefaultMessage)
+              .isEqualTo("'Product code' in element 2 of 'Order lines' must not be empty.");
         });
   }
 
