@@ -18,7 +18,6 @@ package jp.ecuacion.splib.web.exceptionhandler.internal;
 import jakarta.validation.ConstraintViolation;
 import java.lang.reflect.Field;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -34,7 +33,6 @@ import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.lib.core.violation.Violations.MessageParameters;
 import jp.ecuacion.splib.web.exceptionhandler.SplibWebExceptionHandler;
 import jp.ecuacion.splib.web.form.SplibGeneralForm;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
@@ -78,7 +76,10 @@ public class ViolationBindingResultMapper {
     // methods.
     String representativePropertyPath = resolveRepresentativePropertyPath(br, params);
 
-    List<ConstraintViolation<?>> sortedCvs = sortedConstraintViolations(violations);
+    // Kept in the order of Violations: a Set of violations is added to it in the order of
+    // the declarations of the fields (Violations#addAll), and violations added one by one
+    // keep the order the application added them in.
+    List<ConstraintViolation<?>> sortedCvs = violations.getConstraintViolations();
 
     boolean atEachItemErrorAdded = false;
 
@@ -105,16 +106,6 @@ public class ViolationBindingResultMapper {
     }
 
     return br;
-  }
-
-  /**
-   * Returns the constraint violations of {@code violations}, sorted by property path,
-   * so that field-level errors are added to the {@code BindingResult} in a deterministic order.
-   */
-  public static List<@NonNull ConstraintViolation<?>> sortedConstraintViolations(
-      Violations violations) {
-    return violations.getConstraintViolations().stream()
-        .sorted(Comparator.comparing(cv -> cv.getPropertyPath().toString())).toList();
   }
 
   /**

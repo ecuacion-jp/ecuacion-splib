@@ -18,7 +18,6 @@ package jp.ecuacion.splib.web.config;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import jp.ecuacion.lib.core.exception.ViolationException;
@@ -110,8 +109,8 @@ public class SplibWebExceptionHandlerAutoConfiguration {
       MessageParameters params = violations.messageParameters();
       Locale locale = LocaleContextHolder.getLocale();
 
-      List<ConstraintViolation<?>> sortedCvs = violations.getConstraintViolations().stream()
-          .sorted(Comparator.comparing(cv -> cv.getPropertyPath().toString())).toList();
+      // Kept in the order of Violations (see ViolationBindingResultMapper).
+      List<ConstraintViolation<?>> sortedCvs = violations.getConstraintViolations();
 
       String viewName =
           (String) request.getAttribute(SplibValidationHelper.REQUEST_ATTR_RETURN_VIEW);
