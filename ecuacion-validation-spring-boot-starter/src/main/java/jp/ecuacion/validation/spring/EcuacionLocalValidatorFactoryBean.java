@@ -63,8 +63,9 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
  *     they are linked to, sorted by
  *     {@link ConstraintViolationUtil#sortByDeclarationOrder(java.util.Collection)}
  *     (see {@link #setErrorOrder(ErrorOrder)}).</li>
- * <li>With {@link #setShowItemNamePath(boolean)}, the item names in the messages are shown
- *     with the item names of their paths (useful for nested beans and lists).</li>
+ * <li>With {@link #setShowItemNamePath(boolean)}, the item names in the messages of
+ *     the global errors are shown with the item names of their paths
+ *     (useful for nested beans and lists).</li>
  * <li>As Spring's standard validator does, no error is registered for a field
  *     whose value failed to be bound, and the original {@link ConstraintViolation}
  *     can be obtained by {@code error.unwrap(ConstraintViolation.class)}.</li>
@@ -124,13 +125,17 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
   }
 
   /**
-   * Sets whether the item names in the messages are shown with the item names of their paths,
+   * Sets whether the item names in the messages of the global errors are shown
+   *     with the item names of their paths,
    *     like {@code 'Product code' in element 2 of 'Order lines'}.
    *
-   * <p>It's set to {@link Violations.MessageParameters#showsItemNamePath(boolean)} 
-   *     to build the messages, both of the field errors and the global errors.
+   * <p>It's set to {@link Violations.MessageParameters#showsItemNamePath(boolean)}
+   *     to build the messages with item names, which are registered as global errors.
    *     It's useful when the target has nested beans or lists,
    *     since the item name alone does not tell which element it belongs to.
+   *     It does not apply to the messages of the field errors, since they are shown
+   *     next to the item and the other items in them (like the item of a condition)
+   *     are usually in the same bean.
    *     The default value is {@code false}.</p>
    *
    * @param showItemNamePath {@code true} to show the item names of the paths
@@ -258,7 +263,7 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
   private String getMessage(ConstraintViolation<Object> violation, Locale locale,
       boolean showsItemName) {
     return String.join(" ", ExceptionUtil.getMessageList(Set.of(violation), locale, showsItemName,
-        Violations.newMessageParameters().showsItemNamePath(showItemNamePath)));
+        Violations.newMessageParameters().showsItemNamePath(showsItemName && showItemNamePath)));
   }
 
   private void addFieldError(ConstraintViolation<Object> violation,
