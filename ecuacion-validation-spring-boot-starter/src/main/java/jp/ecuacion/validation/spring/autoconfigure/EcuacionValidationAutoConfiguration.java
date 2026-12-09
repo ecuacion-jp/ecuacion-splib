@@ -17,7 +17,9 @@ package jp.ecuacion.validation.spring.autoconfigure;
 
 import jakarta.validation.Validator;
 import jakarta.validation.executable.ExecutableValidator;
+import java.util.Locale;
 import jp.ecuacion.validation.spring.EcuacionLocalValidatorFactoryBean;
+import jp.ecuacion.validation.spring.ErrorOrder;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -57,6 +59,13 @@ public final class EcuacionValidationAutoConfiguration {
   public static final String PROP_KEY_GLOBAL_ERRORS_WITH_ITEM_NAMES =
       "jp.ecuacion.validation.spring.global-errors-with-item-names";
 
+  /**
+   * Is the key of the property to set
+   *     {@link EcuacionLocalValidatorFactoryBean#setErrorOrder(ErrorOrder)}
+   *     ({@code none} or {@code declaration}).
+   */
+  public static final String PROP_KEY_ERROR_ORDER = "jp.ecuacion.validation.spring.error-order";
+
   private EcuacionValidationAutoConfiguration() {}
 
   /**
@@ -81,6 +90,10 @@ public final class EcuacionValidationAutoConfiguration {
     factoryBean.setMessageInterpolator(interpolatorFactory.getObject());
     factoryBean.setGlobalErrorsWithItemNames(environment
         .getProperty(PROP_KEY_GLOBAL_ERRORS_WITH_ITEM_NAMES, Boolean.class, false));
+    // Parsed here so that lowercase values work also without Spring Boot's conversion service.
+    factoryBean.setErrorOrder(ErrorOrder.valueOf(environment
+        .getProperty(PROP_KEY_ERROR_ORDER, ErrorOrder.NONE.name()).strip()
+        .toUpperCase(Locale.ROOT)));
     return factoryBean;
   }
 }

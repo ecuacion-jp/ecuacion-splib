@@ -16,9 +16,12 @@
 package jp.ecuacion.validation.spring;
 
 import jakarta.validation.ConstraintViolation;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import jp.ecuacion.lib.core.jakartavalidation.constraints.MultiplePropertyPathsValidator;
 import jp.ecuacion.lib.core.util.ConstraintViolationUtil;
@@ -55,6 +58,10 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
  *     with the message with item names.
  *     When {@code globalErrorsWithItemNames} is {@code true}, a global error is also registered
  *     for a violation linked to items, so that all the messages can be shown at the top.</li>
+ * <li>The errors are registered in the order Jakarta Validation returns the violations
+ *     by default, as Spring's standard validator does. With {@link ErrorOrder#DECLARATION},
+ *     they are registered in the order of the declarations of the fields
+ *     they are linked to (see {@link #setErrorOrder(ErrorOrder)}).</li>
  * <li>As Spring's standard validator does, no error is registered for a field
  *     whose value failed to be bound, and the original {@link ConstraintViolation}
  *     can be obtained by {@code error.unwrap(ConstraintViolation.class)}.</li>
@@ -78,6 +85,8 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
 
   private boolean globalErrorsWithItemNames;
 
+  private ErrorOrder errorOrder = ErrorOrder.NONE;
+
   /**
    * Constructs a new instance.
    */
@@ -95,6 +104,18 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
    */
   public void setGlobalErrorsWithItemNames(boolean globalErrorsWithItemNames) {
     this.globalErrorsWithItemNames = globalErrorsWithItemNames;
+  }
+
+  /**
+   * Sets the order in which the errors are registered.
+   *
+   * <p>The default value is {@link ErrorOrder#NONE}, the order Jakarta Validation returns
+   *     the violations in, as Spring's standard validator does.</p>
+   *
+   * @param errorOrder the order
+   */
+  public void setErrorOrder(ErrorOrder errorOrder) {
+    this.errorOrder = errorOrder;
   }
 
   /**
@@ -116,16 +137,69 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
       }
     }
 
-    Locale locale = LocaleContextHolder.getLocale();
+    List<Entry> entries = new ArrayList<>();
     for (ConstraintViolation<Object> violation : violations) {
       ConstraintViolation<Object> rooted = rootAtTarget(violation, errors);
+      entries.add(new Entry(violation, rooted,
+          rooted == null ? List.of() : determineFields(rooted), errorOrder));
+    }
+    if (errorOrder == ErrorOrder.DECLARATION) {
+      entries.sort(Entry.COMPARATOR);
+    }
+
+    Locale locale = LocaleContextHolder.getLocale();
+    for (Entry entry : entries) {
+      ConstraintViolation<Object> rooted = entry.rooted();
       if (rooted == null) {
         // Not supported by ecuacion-lib: processed in the same way as Spring's standard validator.
-        super.processConstraintViolations(Set.of(violation), errors);
+        super.processConstraintViolations(Set.of(entry.violation()), errors);
         continue;
       }
 
-      processConstraintViolation(violation, rooted, errors, failedFields, locale);
+      processConstraintViolation(entry.violation(), rooted, entry.linkedFields(), errors,
+          failedFields, locale);
+    }
+  }
+
+  /**
+   * Is a violation to register, with what is needed to decide the order.
+   *
+   * @param violation the original violation
+   * @param rooted the violation whose root bean is the target of {@code errors},
+   *     or {@code null} if it cannot be obtained
+   * @param linkedFields the fields the violation is linked to
+   * @param key the key of {@link ErrorOrder#DECLARATION}: that of the first field,
+   *     or {@code null} when it's not linked to any field, the key cannot be created,
+   *     or the order is not used
+   *
+   * <p>It's package-private to test {@link #COMPARATOR}.</p>
+   */
+  record Entry(ConstraintViolation<Object> violation,
+      @Nullable ConstraintViolation<Object> rooted, List<@NonNull String> linkedFields,
+      @Nullable DeclarationOrderKey key) {
+
+    /**
+     * Sorts by the key (the violations without keys last), then by the fields and
+     *     the message template so that the order is the same every time.
+     *
+     * <p>The violations without keys (placed last) are also sorted by the fields,
+     *     so the errors of the same field are always next to each other.</p>
+     */
+    static final Comparator<Entry> COMPARATOR = Comparator
+        .comparing(Entry::key, Comparator.nullsLast(Comparator.naturalOrder()))
+        .thenComparing(entry -> String.join(",", entry.linkedFields()))
+        .thenComparing(entry -> entry.violation().getMessageTemplate());
+
+    private Entry(ConstraintViolation<Object> violation,
+        @Nullable ConstraintViolation<Object> rooted, List<@NonNull String> linkedFields,
+        ErrorOrder errorOrder) {
+      this(violation, rooted, linkedFields,
+          errorOrder == ErrorOrder.DECLARATION && rooted != null
+              ? linkedFields.stream()
+                  .map(field -> DeclarationOrderKey.ofOrNull(rooted.getRootBean(), field))
+                  .filter(Objects::nonNull).map(Objects::requireNonNull)
+                  .min(Comparator.naturalOrder()).orElse(null)
+              : null);
     }
   }
 
@@ -161,13 +235,13 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
    *
    * @param violation the original violation, which is kept in the errors
    * @param rooted the violation whose root bean is the target of {@code errors},
-   *     used to build messages and decide the fields
+   *     used to build messages
+   * @param linkedFields the fields the violation is linked to
    */
   private void processConstraintViolation(ConstraintViolation<Object> violation,
-      ConstraintViolation<Object> rooted, Errors errors, Set<String> failedFields,
-      Locale locale) {
+      ConstraintViolation<Object> rooted, List<@NonNull String> linkedFields, Errors errors,
+      Set<String> failedFields, Locale locale) {
     String errorCode = determineErrorCode(violation.getConstraintDescriptor());
-    List<@NonNull String> linkedFields = determineFields(rooted);
     List<@NonNull String> fields =
         linkedFields.stream().filter(field -> !failedFields.contains(field)).toList();
 
