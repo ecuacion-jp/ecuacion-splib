@@ -56,6 +56,7 @@ import jp.ecuacion.splib.web.form.SplibEditForm;
 import jp.ecuacion.splib.web.form.SplibGeneralForm;
 import jp.ecuacion.splib.web.service.SplibGeneralService;
 import jp.ecuacion.splib.web.util.SplibLoginStateUtil;
+import jp.ecuacion.validation.spring.autoconfigure.EcuacionValidationAutoConfiguration;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -71,6 +72,7 @@ import org.slf4j.event.Level;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
@@ -114,8 +116,7 @@ class SplibWebExceptionHandlerTest {
   // be available before that class is first loaded by any test.
   private static final Map<String, String> APPLICATION_PROPS = Map.of(
       "jp.ecuacion.splib.web.home-page", "/top",
-      SplibWebExceptionHandler.PROP_KEY_SHOWN_AT_EACH_ITEM, "true",
-      SplibWebExceptionHandler.PROP_KEY_SHOWN_AT_THE_TOP, "true");
+      SplibWebExceptionHandler.PROP_KEY_SHOWN_AT_EACH_ITEM, "true");
 
   @BeforeAll
   static void initApplicationProps() {
@@ -285,6 +286,10 @@ class SplibWebExceptionHandlerTest {
   @BeforeEach
   void setUp() {
     handler = new SplibWebExceptionHandler(request, null, loginStateUtil) {};
+    // The setting of ecuacion-validation-spring-boot-starter, read by the handler.
+    handler.setEnvironment(new MockEnvironment().withProperty(
+        EcuacionValidationAutoConfiguration.PROP_KEY_ADD_FIELD_ERROR_MESSAGES_TO_GLOBAL_ERRORS,
+        "true"));
     LocaleContextHolder.setLocale(Locale.ROOT);
   }
 

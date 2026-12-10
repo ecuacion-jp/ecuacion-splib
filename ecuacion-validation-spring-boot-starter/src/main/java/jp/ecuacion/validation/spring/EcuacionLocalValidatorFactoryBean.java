@@ -25,6 +25,7 @@ import jp.ecuacion.lib.core.util.ConstraintViolationUtil;
 import jp.ecuacion.lib.core.util.ExceptionUtil;
 import jp.ecuacion.lib.core.util.ItemUtil;
 import jp.ecuacion.lib.core.violation.Violations;
+import jp.ecuacion.lib.core.violation.Violations.MessageParameters;
 import jp.ecuacion.validation.spring.internal.ViolationErrors;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -168,9 +169,9 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
       }
     }
 
-    Collection<ConstraintViolation<Object>> ordered = errorOrder == ErrorOrder.DECLARATION
-        ? ConstraintViolationUtil.sortByDeclarationOrder(violations)
-        : violations;
+    // Kept as it is with NONE, as Spring's standard validator does.
+    Collection<ConstraintViolation<Object>> ordered = errorOrder == ErrorOrder.NONE ? violations
+        : ViolationErrors.order(violations, errorOrder);
 
     Locale locale = LocaleContextHolder.getLocale();
     for (ConstraintViolation<Object> violation : ordered) {
@@ -263,8 +264,9 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
 
   private String getMessage(ConstraintViolation<Object> violation, Locale locale,
       boolean showsItemName) {
+    MessageParameters params = Violations.newMessageParameters();
     return ViolationErrors.getMessage(violation, locale, showsItemName,
-        Violations.newMessageParameters().showsItemNamePath(showsItemName && showItemNamePath));
+        showsItemName ? ViolationErrors.forGlobalErrors(params, showItemNamePath) : params);
   }
 
   private void addFieldError(ConstraintViolation<Object> violation,

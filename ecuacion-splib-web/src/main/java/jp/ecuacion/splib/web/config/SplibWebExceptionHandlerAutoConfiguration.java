@@ -30,16 +30,21 @@ import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.lib.core.violation.Violations.MessageParameters;
 import jp.ecuacion.splib.web.constant.SplibWebConstants;
 import jp.ecuacion.splib.web.exceptionhandler.SplibWebExceptionHandler;
+import jp.ecuacion.splib.web.exceptionhandler.internal.ViolationBindingResultMapper;
 import jp.ecuacion.splib.web.util.SplibValidationHelper;
 import jp.ecuacion.splib.web.util.internal.RefererRedirectUtil;
+import jp.ecuacion.validation.spring.autoconfigure.EcuacionValidationAutoConfiguration;
+import jp.ecuacion.validation.spring.internal.ValidationSettings;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.core.env.Environment;
 import org.springframework.ui.Model;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
+import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.servlet.ModelAndView;
@@ -58,16 +63,37 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  *     name, the handler forwards to that view so that {@code th:errors} field-level display
  *     works. When called without a view name, it redirects to the referring page instead.</p>
  *
- * <p>Message display is controlled by {@code application.properties}:</p>
- * <ul>
- *   <li>{@code jp.ecuacion.splib.web.process-result-message.shown-at-the-top} (default:
- *       {@code true}) — shows messages with item names at the top of the page.</li>
- *   <li>{@code jp.ecuacion.splib.web.process-result-message.shown-at-each-item} (default:
- *       {@code false}) — shows messages without item names next to each field.</li>
- * </ul>
+ * <p>Messages are shown next to each field when
+ *     {@code jp.ecuacion.splib.web.process-result-message.shown-at-each-item} is {@code true}
+ *     (default), and also at the top of the page when
+ *     {@code jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors} of
+ *     ecuacion-validation-spring-boot-starter is {@code true} (default: {@code false}),
+ *     in the same way as {@link SplibWebExceptionHandler}.</p>
+ *
+ * <p>It also rejects the property
+ *     {@code jp.ecuacion.splib.web.process-result-message.shown-at-the-top}, removed in 5.0.0,
+ *     at startup.</p>
  */
 @AutoConfiguration
 public class SplibWebExceptionHandlerAutoConfiguration {
+
+  /** The property removed in 5.0.0. */
+  static final String REMOVED_PROP_KEY_SHOWN_AT_THE_TOP =
+      "jp.ecuacion.splib.web.process-result-message.shown-at-the-top";
+
+  /**
+   * Constructs a new instance.
+   *
+   * @param environment environment
+   */
+  SplibWebExceptionHandlerAutoConfiguration(Environment environment) {
+    if (environment.containsProperty(REMOVED_PROP_KEY_SHOWN_AT_THE_TOP)) {
+      throw new IllegalStateException("'" + REMOVED_PROP_KEY_SHOWN_AT_THE_TOP
+          + "' was removed in ecuacion-splib 5.0.0. Use '"
+          + EcuacionValidationAutoConfiguration.PROP_KEY_ADD_FIELD_ERROR_MESSAGES_TO_GLOBAL_ERRORS
+          + "' of ecuacion-validation-spring-boot-starter instead (the same meaning).");
+    }
+  }
 
   /**
    * Minimal {@link ControllerAdvice} that handles only {@link ViolationException}.
@@ -79,13 +105,17 @@ public class SplibWebExceptionHandlerAutoConfiguration {
 
     private final HttpServletRequest request;
 
+    private final ValidationSettings validationSettings;
+
     /**
      * Constructs a new instance.
      *
      * @param request request
+     * @param environment environment
      */
-    SplibValidationExceptionHandler(HttpServletRequest request) {
+    SplibValidationExceptionHandler(HttpServletRequest request, Environment environment) {
       this.request = request;
+      this.validationSettings = ValidationSettings.of(environment);
     }
 
     /**
@@ -100,83 +130,63 @@ public class SplibWebExceptionHandlerAutoConfiguration {
      * @param redirectAttributes redirect attributes
      * @return ModelAndView forwarding or redirecting on error
      */
-    @SuppressWarnings("null")
     @ExceptionHandler(ViolationException.class)
     public ModelAndView handleViolationException(ViolationException exception, Model model,
         RedirectAttributes redirectAttributes) {
 
-      Violations violations = exception.getViolations();
-      MessageParameters params = violations.messageParameters();
       Locale locale = LocaleContextHolder.getLocale();
-
-      // Kept in the order of Violations (see ViolationBindingResultMapper).
-      List<ConstraintViolation<?>> sortedCvs = violations.getConstraintViolations();
-
       String viewName =
           (String) request.getAttribute(SplibValidationHelper.REQUEST_ATTR_RETURN_VIEW);
+      Object form = request.getAttribute(SplibValidationHelper.REQUEST_ATTR_FORM);
 
-      if (viewName != null) {
-        return handleAsForward(sortedCvs, violations.getBusinessViolations(), params, locale,
-            viewName, model);
+      if (viewName != null && form != null) {
+        return handleAsForward(exception, locale, viewName, form, model);
       }
 
-      return handleAsRedirect(sortedCvs, violations.getBusinessViolations(), params, locale,
-          redirectAttributes);
+      return handleAsRedirect(exception.getViolations(), locale, redirectAttributes);
     }
 
-    private ModelAndView handleAsForward(List<ConstraintViolation<?>> sortedCvs,
-        List<BusinessViolation> businessViolations, MessageParameters params, Locale locale,
-        String viewName, Model model) {
+    /**
+     * Registers the violations to the {@code BindingResult} of {@code form}
+     *     by {@link ViolationBindingResultMapper}, as {@link SplibWebExceptionHandler} does,
+     *     and shows its global errors at the top of the page.
+     */
+    private ModelAndView handleAsForward(ViolationException exception, Locale locale,
+        String viewName, Object form, Model model) {
 
-      boolean atTop = Boolean.parseBoolean(PropertiesFileUtil
-          .getApplicationOrElse(SplibWebExceptionHandler.PROP_KEY_SHOWN_AT_THE_TOP, "false"));
       boolean atItem = Boolean.parseBoolean(PropertiesFileUtil
           .getApplicationOrElse(SplibWebExceptionHandler.PROP_KEY_SHOWN_AT_EACH_ITEM, "true"));
+      boolean atTop = validationSettings.addFieldErrorMessagesToGlobalErrors();
 
-      if (atTop) {
-        List<String> topMessages = new ArrayList<>();
-        for (ConstraintViolation<?> cv : sortedCvs) {
-          topMessages.addAll(ExceptionUtil
-              .getMessageList(new Violations().messageParameters(params).add(cv), locale, true));
-        }
-        for (BusinessViolation bv : businessViolations) {
-          topMessages.addAll(ExceptionUtil.getMessageList(new Violations().add(bv), locale, true));
-        }
-        model.addAttribute(SplibWebConstants.KEY_GLOBAL_ERRORS, topMessages);
-      }
+      String formName = StringUtils.uncapitalize(form.getClass().getSimpleName());
+      String brKey = BindingResult.MODEL_KEY_PREFIX + formName;
+      BindingResult br = model.getAttribute(brKey) instanceof BindingResult b ? b
+          : new BeanPropertyBindingResult(form, formName);
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(exception, br, atItem, atTop,
+          validationSettings.showItemNamePath(), locale);
+      model.addAttribute(brKey, br);
 
-      if (atItem) {
-        for (ConstraintViolation<?> cv : sortedCvs) {
-          Object rootBean = cv.getRootBean();
-          String formName = StringUtils.uncapitalize(rootBean.getClass().getSimpleName());
-          String brKey = BindingResult.MODEL_KEY_PREFIX + formName;
-          BeanPropertyBindingResult br =
-              model.getAttribute(brKey) instanceof BeanPropertyBindingResult b ? b
-                  : new BeanPropertyBindingResult(rootBean, formName);
-          String propertyPath = cv.getPropertyPath().toString();
-          String errorCode =
-              cv.getConstraintDescriptor().getAnnotation().annotationType().getSimpleName();
-          String message = ExceptionUtil
-              .getMessageList(new Violations().messageParameters(params).add(cv), locale, false)
-              .get(0);
-          br.rejectValue(propertyPath, errorCode, message);
-          model.addAttribute(brKey, br);
+      List<String> topMessages = new ArrayList<>();
+      for (ObjectError error : br.getGlobalErrors()) {
+        if (error.getDefaultMessage() != null) {
+          topMessages.add(error.getDefaultMessage());
         }
       }
+      model.addAttribute(SplibWebConstants.KEY_GLOBAL_ERRORS, topMessages);
 
       return new ModelAndView(viewName, model.asMap());
     }
 
-    private ModelAndView handleAsRedirect(List<ConstraintViolation<?>> sortedCvs,
-        List<BusinessViolation> businessViolations, MessageParameters params, Locale locale,
+    private ModelAndView handleAsRedirect(Violations violations, Locale locale,
         RedirectAttributes redirectAttributes) {
 
+      MessageParameters params = violations.messageParameters();
       List<String> errorMessages = new ArrayList<>();
-      for (ConstraintViolation<?> cv : sortedCvs) {
+      for (ConstraintViolation<?> cv : violations.getConstraintViolations()) {
         errorMessages.addAll(ExceptionUtil
             .getMessageList(new Violations().messageParameters(params).add(cv), locale, false));
       }
-      for (BusinessViolation bv : businessViolations) {
+      for (BusinessViolation bv : violations.getBusinessViolations()) {
         errorMessages.addAll(ExceptionUtil.getMessageList(new Violations().add(bv), locale, false));
       }
       redirectAttributes.addFlashAttribute(SplibWebConstants.KEY_GLOBAL_ERRORS, errorMessages);
@@ -201,11 +211,13 @@ public class SplibWebExceptionHandlerAutoConfiguration {
    * bean is present.
    *
    * @param request request
+   * @param environment environment
    * @return a minimal validation exception handler
    */
   @Bean
   @ConditionalOnMissingBean(SplibWebExceptionHandler.class)
-  SplibValidationExceptionHandler splibValidationExceptionHandler(HttpServletRequest request) {
-    return new SplibValidationExceptionHandler(request);
+  SplibValidationExceptionHandler splibValidationExceptionHandler(HttpServletRequest request,
+      Environment environment) {
+    return new SplibValidationExceptionHandler(request, environment);
   }
 }

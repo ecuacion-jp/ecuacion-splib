@@ -16,6 +16,7 @@
 package jp.ecuacion.splib.web.util.internal;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.lang.reflect.Field;
 import java.util.List;
@@ -27,9 +28,12 @@ import jp.ecuacion.splib.ui.util.SplibViolationUtil;
 import jp.ecuacion.splib.web.form.SplibGeneralForm;
 import jp.ecuacion.splib.web.util.SplibLoginStateUtil;
 import jp.ecuacion.splib.web.util.SplibSecurityUtil.RolesAndAuthoritiesBean;
+import jp.ecuacion.validation.spring.internal.ValidationSettings;
+import jp.ecuacion.validation.spring.internal.ViolationErrors;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
 import org.springframework.validation.BeanPropertyBindingResult;
@@ -48,11 +52,32 @@ public class SplibControllerPrepareHelper {
 
   private final Validator validator;
 
+  private final ValidationSettings validationSettings;
+
   SplibControllerPrepareHelper(HttpServletRequest request, SplibLoginStateUtil loginStateUtil,
-      Validator validator) {
+      Validator validator, Environment environment) {
     this.request = request;
     this.loginStateUtil = loginStateUtil;
     this.validator = validator;
+    this.validationSettings = ValidationSettings.of(environment);
+  }
+
+  /**
+   * Validates {@code form} by Jakarta Validation and adds the violations to {@code violations}.
+   *
+   * <p>The violations are added in the order designated by
+   *     {@code jp.ecuacion.validation.spring.error-order} of
+   *     ecuacion-validation-spring-boot-starter, in the same way as Spring's {@code @Valid}
+   *     with the starter.</p>
+   *
+   * @param form the form to validate
+   * @param violations the violations to add to
+   */
+  public void addViolationsOf(Object form, Violations violations) {
+    for (ConstraintViolation<Object> violation : ViolationErrors.order(validator.validate(form),
+        validationSettings.errorOrder())) {
+      violations.add(violation);
+    }
   }
 
   /**
@@ -111,7 +136,7 @@ public class SplibControllerPrepareHelper {
 
   private void validateForm(SplibGeneralForm form, @Nullable RolesAndAuthoritiesBean bean) {
     Violations violations = new Violations();
-    violations.addAll(validator.validate(form));
+    addViolationsOf(form, violations);
 
     List<Field> rootRecordFields = form.getRootRecordFields();
     if (!rootRecordFields.isEmpty()) {

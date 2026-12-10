@@ -32,6 +32,7 @@ import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.lib.core.violation.Violations.MessageParameters;
 import jp.ecuacion.splib.web.exceptionhandler.SplibWebExceptionHandler;
 import jp.ecuacion.splib.web.form.SplibGeneralForm;
+import jp.ecuacion.validation.spring.autoconfigure.EcuacionValidationAutoConfiguration;
 import jp.ecuacion.validation.spring.internal.ViolationErrors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.validation.BindingResult;
@@ -51,25 +52,54 @@ public class ViolationBindingResultMapper {
 
   /**
    * Processes violations from the given {@code ViolationException} and adds errors to the
+   * provided {@code BindingResult}, without the item names of the paths
+   * ({@code showItemNamePath = false}).
+   *
+   * @param exception the exception whose violations should be added
+   * @param br the {@code BindingResult} to populate
+   * @param needsMsgAtItemDefault value of
+   *     {@link SplibWebExceptionHandler#PROP_KEY_SHOWN_AT_EACH_ITEM}
+   * @param needsMsgAtTopDefault value of
+   *     {@code jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors}
+   * @param locale locale for message resolution
+   * @return the same {@code BindingResult}, with errors added
+   */
+  public static BindingResult addViolationErrorsToBindingResult(ViolationException exception,
+      BindingResult br, boolean needsMsgAtItemDefault, boolean needsMsgAtTopDefault,
+      Locale locale) {
+    return addViolationErrorsToBindingResult(exception, br, needsMsgAtItemDefault,
+        needsMsgAtTopDefault, false, locale);
+  }
+
+  /**
+   * Processes violations from the given {@code ViolationException} and adds errors to the
    * provided {@code BindingResult}.
    *
    * @param exception the exception whose violations should be added
    * @param br the {@code BindingResult} to populate
    * @param needsMsgAtItemDefault value of
    *     {@link SplibWebExceptionHandler#PROP_KEY_SHOWN_AT_EACH_ITEM}
-   * @param needsMsgAtTopDefault value of {@link SplibWebExceptionHandler#PROP_KEY_SHOWN_AT_THE_TOP}
+   * @param needsMsgAtTopDefault value of
+   *     {@code jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors}
+   * @param showItemNamePath value of {@code jp.ecuacion.validation.spring.show-item-name-path}.
+   *     When {@code true}, the item names in the messages of the global errors of
+   *     {@code ConstraintViolation}s are shown with the item names of their paths,
+   *     in addition to the violations' own {@code MessageParameters#showsItemNamePath()}.
+   *     As ecuacion-validation-spring-boot-starter does, it does not apply to the messages of
+   *     the field errors, since they are shown next to the item.
    * @param locale locale for message resolution
    * @return the same {@code BindingResult}, with errors added
    */
   @SuppressWarnings("null")
   public static BindingResult addViolationErrorsToBindingResult(ViolationException exception,
       BindingResult br, boolean needsMsgAtItemDefault, boolean needsMsgAtTopDefault,
-      Locale locale) {
+      boolean showItemNamePath, Locale locale) {
 
     validateMessageDisplayConfig(needsMsgAtItemDefault, needsMsgAtTopDefault);
 
     Violations violations = exception.getViolations();
     MessageParameters params = violations.messageParameters();
+    MessageParameters globalParams = ViolationErrors.forGlobalErrors(params, showItemNamePath);
     // representativePropertyPath is a property of the Violations batch as a whole (via its
     // single MessageParameters), not of any individual violation, so it's resolved once here
     // and passed down as a plain value rather than threading MessageParameters into per-violation
@@ -84,8 +114,8 @@ public class ViolationBindingResultMapper {
     boolean atEachItemErrorAdded = false;
 
     for (ConstraintViolation<?> cv : sortedCvs) {
-      if (addConstraintViolation(br, cv, params, representativePropertyPath, needsMsgAtItemDefault,
-          needsMsgAtTopDefault, locale)) {
+      if (addConstraintViolation(br, cv, params, globalParams, representativePropertyPath,
+          needsMsgAtItemDefault, needsMsgAtTopDefault, locale)) {
         atEachItemErrorAdded = true;
       }
     }
@@ -114,7 +144,9 @@ public class ViolationBindingResultMapper {
   private static void validateMessageDisplayConfig(boolean atItem, boolean atTop) {
     if (!atItem && !atTop) {
       throw new RuntimeException("One of '" + SplibWebExceptionHandler.PROP_KEY_SHOWN_AT_EACH_ITEM
-          + "' or '" + SplibWebExceptionHandler.PROP_KEY_SHOWN_AT_THE_TOP + "' must be true.");
+          + "' or '"
+          + EcuacionValidationAutoConfiguration.PROP_KEY_ADD_FIELD_ERROR_MESSAGES_TO_GLOBAL_ERRORS
+          + "' must be true.");
     }
   }
 
@@ -124,7 +156,8 @@ public class ViolationBindingResultMapper {
    * @return {@code true} if any at-each-item error was added.
    */
   private static boolean addConstraintViolation(BindingResult br, ConstraintViolation<?> cv,
-      MessageParameters params, @Nullable String representativePropertyPath,
+      MessageParameters params, MessageParameters globalParams,
+      @Nullable String representativePropertyPath,
       boolean needsMsgAtItemDefault, boolean needsMsgAtTopDefault, Locale locale) {
     String errorCode =
         cv.getConstraintDescriptor().getAnnotation().annotationType().getSimpleName();
@@ -187,7 +220,7 @@ public class ViolationBindingResultMapper {
     // When no property paths were resolved, or when any path was not found in the form,
     // fall back to a global (top-of-page) error so the message is never silently dropped.
     boolean needsMsgAtTop = needsMsgAtTopDefault || pathsWereEmpty || anyPathNotFound;
-    return addConstraintViolationErrors(br, cv, errorCode, propertyPaths, params,
+    return addConstraintViolationErrors(br, cv, errorCode, propertyPaths, params, globalParams,
         needsMsgAtItemDefault, needsMsgAtTop, locale);
   }
 
@@ -205,7 +238,8 @@ public class ViolationBindingResultMapper {
    * @return {@code true} if any at-each-item error was added.
    */
   private static boolean addConstraintViolationErrors(BindingResult br, ConstraintViolation<?> cv,
-      String errorCode, String[] propertyPaths, MessageParameters params, boolean needsMsgAtItem,
+      String errorCode, String[] propertyPaths, MessageParameters params,
+      MessageParameters globalParams, boolean needsMsgAtItem,
       boolean needsMsgAtTop, Locale locale) {
     boolean atEachItemAdded = false;
     if (propertyPaths.length > 0) {
@@ -217,7 +251,7 @@ public class ViolationBindingResultMapper {
     }
     if (needsMsgAtTop) {
       ViolationErrors.addGlobalError(br, cv, errorCode,
-          ViolationErrors.getMessage(cv, locale, true, params));
+          ViolationErrors.getMessage(cv, locale, true, globalParams));
     }
     return atEachItemAdded;
   }
