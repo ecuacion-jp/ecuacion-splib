@@ -16,7 +16,7 @@
 package jp.ecuacion.splib.web.util;
 
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import java.lang.reflect.Field;
 import java.util.function.Function;
 import jp.ecuacion.lib.core.util.ItemUtil;
@@ -52,11 +52,14 @@ public class SplibValidationHelper {
 
   private final SplibLoginStateUtil loginStateUtil;
 
+  private final Validator validator;
+
   SplibValidationHelper(HttpServletRequest request, SplibControllerPrepareHelper prepareHelper,
-      SplibLoginStateUtil loginStateUtil) {
+      SplibLoginStateUtil loginStateUtil, Validator validator) {
     this.request = request;
     this.prepareHelper = prepareHelper;
     this.loginStateUtil = loginStateUtil;
+    this.validator = validator;
   }
 
   /**
@@ -87,7 +90,7 @@ public class SplibValidationHelper {
    */
   public void validate(Object form) {
     Violations violations = new Violations();
-    violations.addAll(Validation.buildDefaultValidatorFactory().getValidator().validate(form));
+    violations.addAll(validator.validate(form));
     validateHtmlItemContainers(form, violations);
     // Unlike SplibGeneralForm#validateNotEmpty, validateNotEmptyForContainer (below) already
     // prefixes its BusinessViolation paths with the containing field name, so a

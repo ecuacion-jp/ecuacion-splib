@@ -16,7 +16,7 @@
 package jp.ecuacion.splib.web.util.internal;
 
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Objects;
@@ -46,9 +46,13 @@ public class SplibControllerPrepareHelper {
 
   private final SplibLoginStateUtil loginStateUtil;
 
-  SplibControllerPrepareHelper(HttpServletRequest request, SplibLoginStateUtil loginStateUtil) {
+  private final Validator validator;
+
+  SplibControllerPrepareHelper(HttpServletRequest request, SplibLoginStateUtil loginStateUtil,
+      Validator validator) {
     this.request = request;
     this.loginStateUtil = loginStateUtil;
+    this.validator = validator;
   }
 
   /**
@@ -107,7 +111,7 @@ public class SplibControllerPrepareHelper {
 
   private void validateForm(SplibGeneralForm form, @Nullable RolesAndAuthoritiesBean bean) {
     Violations violations = new Violations();
-    violations.addAll(Validation.buildDefaultValidatorFactory().getValidator().validate(form));
+    violations.addAll(validator.validate(form));
 
     List<Field> rootRecordFields = form.getRootRecordFields();
     if (!rootRecordFields.isEmpty()) {
