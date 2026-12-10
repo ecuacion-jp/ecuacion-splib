@@ -9,6 +9,9 @@
 ### Automatically Loaded Libraries
 
 - `jp.ecuacion.lib:ecuacion-lib-core`
+- `jp.ecuacion.splib:ecuacion-validation-spring-boot-starter`
+  (it replaces Spring Boot's `defaultValidator`, so `@Valid` gets the messages of ecuacion,
+  and the modules of ecuacion-splib use its validator and settings)
 
 ### Manual Load Needed Libraries
 

@@ -70,12 +70,12 @@ public class HomeService extends SplibGeneral1FormService<HomeForm> {
 ### Automatically Loaded Libraries
 
 - `jp.ecuacion.splib:ecuacion-splib-core`
-- `jp.ecuacion.splib:ecuacion-validation-spring-boot-starter`
-  (forms are validated with its validator, which replaces Spring Boot's `defaultValidator`,
-  so `@Valid` in your own controllers also gets the messages of ecuacion)
 
 (modules depending on `ecuacion-splib-core`)
 - `jp.ecuacion.lib:ecuacion-lib-core`
+- `jp.ecuacion.splib:ecuacion-validation-spring-boot-starter`
+  (forms are validated with its validator, which replaces Spring Boot's `defaultValidator`,
+  so `@Valid` in your own controllers also gets the messages of ecuacion)
 
 ### Manual Load Needed Libraries
 
