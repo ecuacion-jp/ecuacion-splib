@@ -4,7 +4,7 @@
 
 ## 項目名
 
-項目名は、Spring Boot がいつも読み込む `messages.properties` に書きます。
+項目名は、Spring Boot がいつも読み込むメッセージファイル（既定では `messages.properties`。`spring.messages.basename` で指定した場合はそのファイル）に書きます。
 キーは「クラス名（先頭小文字）.フィールド名」です。
 
 ```properties
@@ -35,6 +35,12 @@ lines.productCode=商品コード
     項目名をメッセージと分けて管理したい場合は、`item_names.properties` に書くこともできます。
     ecuacion-lib は `item_names.properties` を先に探し、見つからなければ `messages.properties` を探します。
     ecuacion-lib リファレンスの [ロード動作・詳細設定](https://ecuacion-jp.github.io/ecuacion-lib/ja/properties-file-util/loading-rules/) をご覧ください。
+
+!!! note "spring.messages.basename"
+    ecuacion-lib は、Spring の `MessageSource` を通さず、メッセージファイルを自分で読みます。
+    starter は起動時に `spring.messages.basename` のベース名を ecuacion-lib に登録するため、
+    `i18n/app-messages` のような名前のファイルも、`messages.properties` と同じ扱いで ecuacion-lib から読まれます。
+    同じキーが複数のファイル（クラスパス直下の `messages.properties` を含む）にあると、エラーになります。
 
 ## 言語
 

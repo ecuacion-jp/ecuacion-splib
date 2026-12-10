@@ -5,7 +5,8 @@ request.
 
 ## Item names
 
-Write the item names in the `messages.properties` that Spring Boot already reads.
+Write the item names in the message files that Spring Boot already reads
+(`messages.properties` by default, or the files designated by `spring.messages.basename`).
 The key of an item is `<class name with a lowercase first letter>.<field name>`:
 
 ```properties
@@ -41,6 +42,13 @@ ecuacion-lib reference for the details.
     `messages.properties`.
     See [Loading Behavior and Advanced Settings](https://ecuacion-jp.github.io/ecuacion-lib/properties-file-util/loading-rules/)
     in the ecuacion-lib reference.
+
+!!! note "spring.messages.basename"
+    ecuacion-lib reads the message files by itself, not through Spring's `MessageSource`.
+    The starter registers the base names of `spring.messages.basename` to ecuacion-lib at
+    startup, so the files with any names (like `i18n/app-messages`) are read by ecuacion-lib too,
+    as files of `messages.properties`. A key defined in more than one of the files
+    (including `messages.properties` on the root of the classpath) is reported as an error.
 
 ## Languages
 

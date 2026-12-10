@@ -17,6 +17,7 @@ package jp.ecuacion.validation.spring.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Locale;
 import java.util.Map;
 import jp.ecuacion.lib.core.util.PropertiesFileUtil;
 import org.junit.jupiter.api.AfterEach;
@@ -60,5 +61,43 @@ class EcuacionLibEnvironmentPostProcessorTest {
 
     assertThat(PropertiesFileUtil.hasApplication(key)).isTrue();
     assertThat(PropertiesFileUtil.getApplication(key)).isEqualTo("0");
+  }
+
+  @Test
+  @DisplayName("spring.messages.basename: a base name with a folder is read as messages, "
+      + "and item names in it are found")
+  void baseNameWithFolder() {
+    String key = "starterTest.i18nItem";
+    assertThat(PropertiesFileUtil.getItemName(Locale.ROOT, key)).isEqualTo(key);
+
+    processor.postProcessEnvironment(
+        environmentWithBaseNames("messages, classpath:i18n/app-messages"),
+        new SpringApplication());
+
+    assertThat(PropertiesFileUtil.getItemName(Locale.ROOT, key))
+        .isEqualTo("Item in i18n/app-messages");
+  }
+
+  @Test
+  @DisplayName("spring.messages.basename: messages_xxx registers the postfix, "
+      + "so item_names_xxx is also read")
+  void baseNameFollowingConvention() {
+    String key = "starterTest.postfixItem";
+    assertThat(PropertiesFileUtil.getItemName(Locale.ROOT, key)).isEqualTo(key);
+
+    processor.postProcessEnvironment(environmentWithBaseNames("classpath:/messages_startertest"),
+        new SpringApplication());
+
+    assertThat(PropertiesFileUtil.getMessage(Locale.ROOT, "starterTest.postfixMessage"))
+        .isEqualTo("Message in messages_startertest");
+    assertThat(PropertiesFileUtil.getItemName(Locale.ROOT, key))
+        .isEqualTo("Item in item_names_startertest");
+  }
+
+  private static StandardEnvironment environmentWithBaseNames(String baseNames) {
+    StandardEnvironment environment = new StandardEnvironment();
+    environment.getPropertySources().addFirst(new MapPropertySource("messages",
+        Map.of("spring.messages.basename", baseNames)));
+    return environment;
   }
 }

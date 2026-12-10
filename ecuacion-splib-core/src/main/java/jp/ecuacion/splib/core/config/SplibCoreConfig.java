@@ -58,10 +58,11 @@ public class SplibCoreConfig {
    * ValidationMessages}, and direct {@link PropertiesFileUtil} calls such as {@code
    * getItemName}/{@code getConstant}/{@code getEnumName}, are unaffected either way.</p>
    *
-   * <p>Basenames in {@code spring.messages.basename} that follow the
-   * {@code messages_xxx} naming convention are registered via
-   * {@link PropertiesFileUtil#addResourceBundlePostfix(String)}.
-   * Other naming conventions are not supported and cause startup failure.</p>
+   * <p>The basenames in {@code spring.messages.basename} are registered to
+   * {@link PropertiesFileUtil} by {@code EcuacionLibEnvironmentPostProcessor} of
+   * ecuacion-validation-spring-boot-starter, which ecuacion-splib-core depends on,
+   * so files with any names (like {@code i18n/app-messages}) are read by this message source.
+   * </p>
    *
    * <p>The following {@code spring.messages.*} settings are not supported
    * and cause startup failure if configured:</p>
@@ -82,7 +83,6 @@ public class SplibCoreConfig {
       havingValue = "false", matchIfMissing = true)
   MessageSource messageSource(Environment env) {
     validateUnsupportedSettings(env);
-    registerExtraBasenames(env);
     return new PropertiesFileUtilMessageSource();
   }
 
@@ -154,49 +154,6 @@ public class SplibCoreConfig {
           + "locale-independent common-messages properties files. Set "
           + "'jp.ecuacion.splib.core.messages.use-spring-native=true' instead if you need this "
           + "setting honored.");
-    }
-  }
-
-  /**
-   * Registers extra basenames from {@code spring.messages.basename} with
-   * {@link PropertiesFileUtil}.
-   *
-   * <p>Base filenames without a postfix ({@code messages}, {@code item_names}, etc.) are
-   * skipped since {@link PropertiesFileUtil} already covers them.
-   * Basenames following the {@code basename_xxx} convention (e.g. {@code messages_xxx},
-   * {@code item_names_xxx}) register {@code xxx} as a postfix.
-   * Other naming conventions are not supported.</p>
-   *
-   * @param env the Spring environment
-   */
-  private void registerExtraBasenames(Environment env) {
-    String basenames = env.getProperty("spring.messages.basename", "messages");
-    for (String rawBasename : basenames.split(",", -1)) {
-      String basename = rawBasename.trim();
-      // Extract the filename part from paths like "classpath:/i18n/messages_myapp".
-      String filename = basename.substring(basename.lastIndexOf('/') + 1);
-
-      if (filename.equals("messages") || filename.equals("item_names")
-          || filename.equals("enum_names") || filename.equals("messages_with_item_names")) {
-        // Base filenames without postfix; already covered by PropertiesFileUtil.
-      } else if (filename.startsWith("messages_")) {
-        PropertiesFileUtil.addResourceBundlePostfix(filename.substring("messages_".length()));
-      } else if (filename.startsWith("item_names_")) {
-        PropertiesFileUtil.addResourceBundlePostfix(filename.substring("item_names_".length()));
-      } else if (filename.startsWith("enum_names_")) {
-        PropertiesFileUtil.addResourceBundlePostfix(filename.substring("enum_names_".length()));
-      } else if (filename.startsWith("messages_with_item_names_")) {
-        PropertiesFileUtil.addResourceBundlePostfix(
-            filename.substring("messages_with_item_names_".length()));
-      } else {
-        throw new RuntimeException(
-            "Non-standard basename '" + basename + "' in 'spring.messages.basename' is not "
-            + "supported when using ecuacion's PropertiesFileUtil-based MessageSource. "
-            + "Only 'messages', 'messages_xxx', 'item_names', 'item_names_xxx', "
-            + "'enum_names', 'enum_names_xxx', 'messages_with_item_names',"
-            + " or 'messages_with_item_names_xxx' naming conventions are supported"
-            + " (e.g., 'messages_myapp', 'item_names_myapp').");
-      }
     }
   }
 }
