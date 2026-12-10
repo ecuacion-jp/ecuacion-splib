@@ -170,7 +170,7 @@ public abstract class SplibEditController<F extends SplibEditForm, S extends Spl
       throws Exception {
     addParamToParamListOnRedirect("action",
         Boolean.TRUE.equals(form.isInsert()) ? PARAM_INSERT : PARAM_UPDATE);
-    prepare(model, loginUser, form.validate(null));
+    prepare(model, loginUser, form.validate());
     getService().edit(form, loginUser);
 
     @NonNull ReturnUrlBuilder redirectBuilder =

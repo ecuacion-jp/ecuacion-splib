@@ -169,7 +169,7 @@ public abstract class SplibSearchListController<FST extends SplibSearchForm,
     prepareForm(searchForm, listForm, loginUser);
 
     try {
-      prepare(model, searchForm.validate(null), listForm);
+      prepare(model, searchForm.validate(), listForm);
 
     } catch (ViolationException ve) {
       // Add sign that shows error occurs while searching.

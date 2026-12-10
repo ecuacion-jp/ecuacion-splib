@@ -71,7 +71,7 @@ public class SplibValidationHelper {
    * @param form the form to validate
    */
   public void validate(SplibGeneralForm form) {
-    form.validate(null);
+    form.validate();
     prepareHelper.validateForms(new SplibGeneralForm[] {form}, null);
   }
 
