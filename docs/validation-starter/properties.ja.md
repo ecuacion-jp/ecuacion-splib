@@ -59,5 +59,10 @@ jp.ecuacion.validation.spring.show-item-name-path=true
 field error のメッセージには適用されません。項目の横に出すうえ、メッセージ中の他の項目（条件の項目など）は
 たいてい同じ bean にあるためです。
 
+List の要素の番号は1始まりです（`lines[1]` は「2番目の要素」）。メッセージは利用者が読むためです。
+一方、field error のパス（`lines[1]`）は0始まりの添字です。
+添字のまま表示したい場合（「indexが1の要素」）は、`jp.ecuacion.lib.core.item-name.list-index-base=0` を指定します。
+ecuacion-lib リファレンスの [List の要素の番号](https://ecuacion-jp.github.io/ecuacion-lib/ja/messaging/collection-item-name/#list-の要素の番号) をご覧ください。
+
 パスのつなぎ方は言語ごとの言い回しに従います。
 ecuacion-lib リファレンスの [itemNamePath](https://ecuacion-jp.github.io/ecuacion-lib/ja/messaging/item-name-path/) をご覧ください。
