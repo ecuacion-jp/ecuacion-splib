@@ -1,0 +1,82 @@
+site_name: ecuacion-splib reference
+site_url: https://ecuacion-jp.github.io/ecuacion-splib/
+repo_url: https://github.com/ecuacion-jp/ecuacion-splib
+repo_name: ecuacion-jp/ecuacion-splib
+edit_uri: ""
+copyright: "&copy; ecuacion consulting  All rights reserved."
+
+docs_dir: docs
+exclude_docs: |
+  requirements.txt
+  hooks/
+
+hooks:
+  - docs/hooks/toc_slugify.py
+
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+extra_css:
+  - assets/stylesheets/extra.css
+
+extra_javascript:
+  - assets/javascripts/lang-redirect.js
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+      # slugify is set in docs/hooks/toc_slugify.py (keeps Japanese characters in anchors).
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+
+plugins:
+  - search
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: en
+          name: English
+          default: true
+          build: true
+        - locale: ja
+          name: 日本語
+          build: true
+          site_name: ecuacion-splib リファレンス
+          nav_translations:
+            Validation Starter: Validation Starter
+
+# Page titles come from the H1 of each page, so they are localized automatically.
+nav:
+  - Home: index.md
+  - Validation Starter:
+      - validation-starter/overview.md
+      - validation-starter/binding-result.md
+      - validation-starter/messages.md
+      - validation-starter/properties.md
+      - validation-starter/rest-api.md

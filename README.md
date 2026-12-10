@@ -38,6 +38,7 @@ This project follows the spirit of [Semantic Versioning](https://semver.org/). M
 
 ## Documentation
 
+- Reference documentation of `ecuacion-validation-spring-boot-starter` - [ecuacion-splib reference](https://ecuacion-jp.github.io/ecuacion-splib/)
 - Official reference documentation - [ecuacion-references-splib](https://references.ecuacion.jp/ecuacion-references-splib/public/showMarkdown/page?id=home)
 - javadoc - [javadoc.io](https://javadoc.io/doc/jp.ecuacion.splib/)
 
