@@ -58,11 +58,12 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
  *     a violation linked to items is also added to the global errors (with item names,
  *     since it is shown apart from the item), so that all the messages can be shown at the top.
  *     </li>
- * <li>The errors are registered in the order Jakarta Validation returns the violations
- *     by default, as Spring's standard validator does. With {@link ErrorOrder#DECLARATION},
- *     they are registered in the order of the declarations of the fields
- *     they are linked to, sorted by
- *     {@link ConstraintViolationUtil#sortByDeclarationOrder(java.util.Collection)}
+ * <li>The errors are registered in the order of the declarations of the fields
+ *     they are linked to by default, sorted by
+ *     {@link ConstraintViolationUtil#sortByDeclarationOrder(java.util.Collection)},
+ *     so that the messages shown at the top are in the order of the items.
+ *     With {@link ErrorOrder#NONE}, they are registered in the order Jakarta Validation returns
+ *     the violations, as Spring's standard validator does
  *     (see {@link #setErrorOrder(ErrorOrder)}).</li>
  * <li>With {@link #setShowItemNamePath(boolean)}, the item names in the messages of
  *     the global errors are shown with the item names of their paths
@@ -90,7 +91,7 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
 
   private boolean addFieldErrorMessagesToGlobalErrors;
 
-  private ErrorOrder errorOrder = ErrorOrder.NONE;
+  private ErrorOrder errorOrder = ErrorOrder.DECLARATION;
 
   private boolean showItemNamePath;
 
@@ -118,8 +119,9 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
   /**
    * Sets the order in which the errors are registered.
    *
-   * <p>The default value is {@link ErrorOrder#NONE}, the order Jakarta Validation returns
-   *     the violations in, as Spring's standard validator does.</p>
+   * <p>The default value is {@link ErrorOrder#DECLARATION}, the order of the declarations of
+   *     the fields the errors are linked to. Unlike Spring's standard validator, whose order
+   *     is not decided ({@link ErrorOrder#NONE}), the errors are always in the same order.</p>
    *
    * @param errorOrder the order
    */

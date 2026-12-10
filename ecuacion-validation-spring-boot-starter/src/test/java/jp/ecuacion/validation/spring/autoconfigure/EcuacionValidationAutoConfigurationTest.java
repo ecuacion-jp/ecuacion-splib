@@ -26,6 +26,7 @@ import java.util.Locale;
 import jp.ecuacion.lib.validation.constraints.LessThan;
 import jp.ecuacion.lib.validation.constraints.NotEmptyWhen;
 import jp.ecuacion.validation.spring.EcuacionLocalValidatorFactoryBean;
+import jp.ecuacion.validation.spring.ErrorOrder;
 import jp.ecuacion.validation.spring.ErrorOrderForm;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -38,6 +39,7 @@ import org.springframework.boot.validation.autoconfigure.ValidationAutoConfigura
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
@@ -133,17 +135,25 @@ class EcuacionValidationAutoConfigurationTest {
   }
 
   @Test
-  @DisplayName("error-order=declaration: errors in the order of the declarations of the fields")
-  void errorOrder() {
-    runner.withPropertyValues(EcuacionValidationAutoConfiguration.PROP_KEY_ERROR_ORDER
-        + "=declaration").run(context -> {
-          ErrorOrderForm form = new ErrorOrderForm();
-          BeanPropertyBindingResult br = new BeanPropertyBindingResult(form, "errorOrderForm");
-          context.getBean(EcuacionLocalValidatorFactoryBean.class).validate(form, br);
+  @DisplayName("error-order not set: errors in the order of the declarations of the fields")
+  void errorOrderNotSet() {
+    runner.run(context -> {
+      ErrorOrderForm form = new ErrorOrderForm();
+      BeanPropertyBindingResult br = new BeanPropertyBindingResult(form, "errorOrderForm");
+      context.getBean(EcuacionLocalValidatorFactoryBean.class).validate(form, br);
 
-          assertThat(br.getFieldErrors().stream().map(FieldError::getField).toList())
-              .startsWith("code", "name", "address.zipCode", "address.city");
-        });
+      assertThat(br.getFieldErrors().stream().map(FieldError::getField).toList())
+          .startsWith("code", "name", "address.zipCode", "address.city");
+    });
+  }
+
+  @Test
+  @DisplayName("error-order=none: set to the validator")
+  void errorOrderNone() {
+    runner.withPropertyValues(EcuacionValidationAutoConfiguration.PROP_KEY_ERROR_ORDER + "=none")
+        .run(context -> assertThat(ReflectionTestUtils.getField(
+            context.getBean(EcuacionLocalValidatorFactoryBean.class), "errorOrder"))
+            .isEqualTo(ErrorOrder.NONE));
   }
 
   @Test

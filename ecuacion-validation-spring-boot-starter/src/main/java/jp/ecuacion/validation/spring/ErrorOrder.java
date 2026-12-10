@@ -28,6 +28,8 @@ public enum ErrorOrder {
    * Registers the errors in the order Jakarta Validation returns the violations,
    *     as Spring's standard validator does.
    *
+   * <p>It's for when the order needs to be the same as Spring's standard validator.</p>
+   *
    * <p>The order is not decided: Hibernate Validator returns the violations in a {@code Set},
    *     so the order may change with the input values or the locale of the messages.</p>
    */
@@ -35,6 +37,7 @@ public enum ErrorOrder {
 
   /**
    * Registers the errors in the order of the declarations of the fields they are linked to.
+   *     It's the default.
    *
    * <p>The violations are sorted by
    *     {@code ConstraintViolationUtil#sortByDeclarationOrder(Collection)} of ecuacion-lib:
