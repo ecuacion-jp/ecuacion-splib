@@ -34,7 +34,6 @@ import jp.ecuacion.splib.web.item.HtmlItemContainer;
 import jp.ecuacion.splib.web.util.SplibSecurityUtil.RolesAndAuthoritiesBean;
 import jp.ecuacion.splib.web.util.internal.NotEmptyCheckUtil;
 import org.jspecify.annotations.Nullable;
-import org.springframework.validation.BindingResult;
 
 /**
  * Stores data for generalController.
@@ -47,8 +46,6 @@ public abstract class SplibGeneralForm {
   public static class PrepareSettings {
 
     private boolean validates = false;
-    @Nullable
-    private BindingResult bindingResult;
 
     /**
      * Returns whether validation is executed or not.
@@ -57,15 +54,6 @@ public abstract class SplibGeneralForm {
      */
     public boolean validates() {
       return validates;
-    }
-
-    /**
-     * Returns bindingResult.
-     * 
-     * @return bindingResult
-     */
-    public @Nullable BindingResult bindingResult() {
-      return bindingResult;
     }
   }
 
@@ -76,11 +64,10 @@ public abstract class SplibGeneralForm {
   }
 
   /**
-   * Sets validates = true and bindingResult, and returns this for method chain.
+   * Sets validates = true and returns this for method chain.
    */
-  public SplibGeneralForm validate(@Nullable BindingResult bindingResult) {
+  public SplibGeneralForm validate() {
     prepareSettings.validates = true;
-    prepareSettings.bindingResult = bindingResult;
     return this;
   }
 
