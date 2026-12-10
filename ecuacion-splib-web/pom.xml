@@ -98,6 +98,11 @@
 			<groupId>jp.ecuacion.splib</groupId>
 			<artifactId>ecuacion-splib-webmvc</artifactId>
 		</dependency>
+		<!-- Validates forms with the validator of the starter (the application's defaultValidator) -->
+		<dependency>
+			<groupId>jp.ecuacion.splib</groupId>
+			<artifactId>ecuacion-validation-spring-boot-starter</artifactId>
+		</dependency>
 
 	</dependencies>
 </project>
