@@ -124,7 +124,9 @@ List<String> messages = ex.getBindingResult().getGlobalErrors().stream()
 ```
 
 These messages are meant to be read apart from the form, so some of them also show the input
-value (`(input: 0)`).
+value (`(input: 0)`). For the same reason, the elements of a list are numbered from 1
+(`element 2` for `lines[1]`); see [show-item-name-path](properties.md#show-item-name-path) to
+show the index instead.
 
 The messages are in the language of the `Accept-Language` header
 (see [Messages and Item Names](messages.md#languages)).

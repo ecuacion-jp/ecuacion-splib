@@ -62,6 +62,13 @@ alone does not tell which element it belongs to. Use it with
 It does not apply to the messages of the field errors, since they are shown next to the item,
 and the other items in them (like the item of a condition) are usually in the same bean.
 
+The elements of a list are numbered from 1 (`element 2` for `lines[1]`), since the messages are
+read by end users, while the paths of the field errors (`lines[1]`) are indexes from 0.
+To show the index instead (`element with index 1`), set
+`jp.ecuacion.lib.core.item-name.list-index-base=0`. See
+[Numbering of List Elements](https://ecuacion-jp.github.io/ecuacion-lib/messaging/collection-item-name/#numbering-of-list-elements)
+in the ecuacion-lib reference.
+
 The way the path is put together follows each language (like `dans l’élément 2 de ...` in
 French). See [itemNamePath](https://ecuacion-jp.github.io/ecuacion-lib/messaging/item-name-path/)
 in the ecuacion-lib reference.

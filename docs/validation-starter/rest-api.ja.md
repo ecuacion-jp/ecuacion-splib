@@ -138,6 +138,7 @@ List<String> messages = ex.getBindingResult().getGlobalErrors().stream()
 ```
 
 これらのメッセージは入力欄から離れて読まれる前提のため、一部には入力値も入ります（`（入力値：0）`）。
+同じ理由で、List の要素の番号は1始まりです（`lines[1]` は「2番目の要素」）。添字のまま表示する方法は [show-item-name-path](properties.md#show-item-name-path) をご覧ください。
 
 メッセージは `Accept-Language` ヘッダーの言語で出ます（[メッセージと項目名](messages.md#言語) 参照）。
 
