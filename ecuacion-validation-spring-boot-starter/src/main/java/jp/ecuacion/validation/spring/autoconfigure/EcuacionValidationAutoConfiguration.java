@@ -54,10 +54,10 @@ public final class EcuacionValidationAutoConfiguration {
 
   /**
    * Is the key of the property to set
-   *     {@link EcuacionLocalValidatorFactoryBean#setGlobalErrorsWithItemNames(boolean)}.
+   *     {@link EcuacionLocalValidatorFactoryBean#setAddFieldErrorMessagesToGlobalErrors(boolean)}.
    */
-  public static final String PROP_KEY_GLOBAL_ERRORS_WITH_ITEM_NAMES =
-      "jp.ecuacion.validation.spring.global-errors-with-item-names";
+  public static final String PROP_KEY_ADD_FIELD_ERROR_MESSAGES_TO_GLOBAL_ERRORS =
+      "jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors";
 
   /**
    * Is the key of the property to set
@@ -95,8 +95,8 @@ public final class EcuacionValidationAutoConfiguration {
     MessageInterpolatorFactory interpolatorFactory =
         new MessageInterpolatorFactory(applicationContext);
     factoryBean.setMessageInterpolator(interpolatorFactory.getObject());
-    factoryBean.setGlobalErrorsWithItemNames(environment
-        .getProperty(PROP_KEY_GLOBAL_ERRORS_WITH_ITEM_NAMES, Boolean.class, false));
+    factoryBean.setAddFieldErrorMessagesToGlobalErrors(environment
+        .getProperty(PROP_KEY_ADD_FIELD_ERROR_MESSAGES_TO_GLOBAL_ERRORS, Boolean.class, false));
     factoryBean.setShowItemNamePath(
         environment.getProperty(PROP_KEY_SHOW_ITEM_NAME_PATH, Boolean.class, false));
     // Parsed here so that lowercase values work also without Spring Boot's conversion service.

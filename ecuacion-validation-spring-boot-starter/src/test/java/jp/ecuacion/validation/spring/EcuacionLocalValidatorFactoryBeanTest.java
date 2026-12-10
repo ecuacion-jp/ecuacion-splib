@@ -56,9 +56,9 @@ class EcuacionLocalValidatorFactoryBeanTest {
   }
 
   private static BindingResult validate(Object form, String objectName,
-      boolean globalErrorsWithItemNames) {
+      boolean addFieldErrorMessagesToGlobalErrors) {
     try (EcuacionLocalValidatorFactoryBean validator = new EcuacionLocalValidatorFactoryBean()) {
-      validator.setGlobalErrorsWithItemNames(globalErrorsWithItemNames);
+      validator.setAddFieldErrorMessagesToGlobalErrors(addFieldErrorMessagesToGlobalErrors);
       validator.afterPropertiesSet();
       BindingResult bindingResult = new BeanPropertyBindingResult(form, objectName);
       validator.validate(form, bindingResult);
@@ -219,7 +219,7 @@ class EcuacionLocalValidatorFactoryBeanTest {
     }
 
     @Test
-    @DisplayName("globalErrorsWithItemNames=true: global errors with item names are also added")
+    @DisplayName("addFieldErrorMessagesToGlobalErrors=true: added with item names to global errors")
     void withItemNames() {
       BookingForm form = BookingForm.valid();
       form.setCheckIn(LocalDate.of(2026, 3, 11));

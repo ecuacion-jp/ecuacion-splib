@@ -105,7 +105,7 @@ class EcuacionValidationAutoConfigurationTest {
 
   @Test
   @DisplayName("property not set: no global errors for violations linked to items")
-  void globalErrorsWithItemNamesNotSet() {
+  void addFieldErrorMessagesToGlobalErrorsNotSet() {
     runner.run(context -> {
       BeanPropertyBindingResult br = new BeanPropertyBindingResult(Booking.invalid(), "booking");
       context.getBean(EcuacionLocalValidatorFactoryBean.class).validate(Booking.invalid(), br);
@@ -116,10 +116,11 @@ class EcuacionValidationAutoConfigurationTest {
   }
 
   @Test
-  @DisplayName("global-errors-with-item-names=true: global errors are also added")
-  void globalErrorsWithItemNames() {
+  @DisplayName("add-field-error-messages-to-global-errors=true: global errors are also added")
+  void addFieldErrorMessagesToGlobalErrors() {
     runner.withPropertyValues(
-        EcuacionValidationAutoConfiguration.PROP_KEY_GLOBAL_ERRORS_WITH_ITEM_NAMES + "=true")
+        EcuacionValidationAutoConfiguration.PROP_KEY_ADD_FIELD_ERROR_MESSAGES_TO_GLOBAL_ERRORS
+            + "=true")
         .run(context -> {
           BeanPropertyBindingResult br =
               new BeanPropertyBindingResult(Booking.invalid(), "booking");
@@ -149,7 +150,8 @@ class EcuacionValidationAutoConfigurationTest {
   @DisplayName("show-item-name-path not set: the item name alone")
   void showItemNamePathNotSet() {
     runner.withPropertyValues(
-        EcuacionValidationAutoConfiguration.PROP_KEY_GLOBAL_ERRORS_WITH_ITEM_NAMES + "=true")
+        EcuacionValidationAutoConfiguration.PROP_KEY_ADD_FIELD_ERROR_MESSAGES_TO_GLOBAL_ERRORS
+            + "=true")
         .run(context -> {
           BeanPropertyBindingResult br = new BeanPropertyBindingResult(Order.invalid(), "order");
           context.getBean(EcuacionLocalValidatorFactoryBean.class).validate(Order.invalid(), br);
@@ -164,7 +166,8 @@ class EcuacionValidationAutoConfigurationTest {
   @DisplayName("show-item-name-path=true: the item names of the path are also shown")
   void showItemNamePath() {
     runner.withPropertyValues(
-        EcuacionValidationAutoConfiguration.PROP_KEY_GLOBAL_ERRORS_WITH_ITEM_NAMES + "=true",
+        EcuacionValidationAutoConfiguration.PROP_KEY_ADD_FIELD_ERROR_MESSAGES_TO_GLOBAL_ERRORS
+            + "=true",
         EcuacionValidationAutoConfiguration.PROP_KEY_SHOW_ITEM_NAME_PATH + "=true")
         .run(context -> {
           BeanPropertyBindingResult br = new BeanPropertyBindingResult(Order.invalid(), "order");
