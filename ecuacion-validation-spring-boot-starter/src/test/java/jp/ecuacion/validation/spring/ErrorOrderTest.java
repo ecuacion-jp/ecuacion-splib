@@ -49,7 +49,7 @@ class ErrorOrderTest {
     LocaleContextHolder.setLocale(locale);
     try (EcuacionLocalValidatorFactoryBean validator = new EcuacionLocalValidatorFactoryBean()) {
       validator.setErrorOrder(errorOrder);
-      validator.setGlobalErrorsWithItemNames(true);
+      validator.setAddFieldErrorMessagesToGlobalErrors(true);
       validator.afterPropertiesSet();
       ErrorOrderForm form = new ErrorOrderForm();
       BindingResult bindingResult = new BeanPropertyBindingResult(form, "errorOrderForm");

@@ -54,8 +54,10 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
  *     since it is shown next to the item.</li>
  * <li>When the violation is not linked to any item, a global error is registered
  *     with the message with item names.
- *     When {@code globalErrorsWithItemNames} is {@code true}, a global error is also registered
- *     for a violation linked to items, so that all the messages can be shown at the top.</li>
+ *     When {@code addFieldErrorMessagesToGlobalErrors} is {@code true}, the message of
+ *     a violation linked to items is also added to the global errors (with item names,
+ *     since it is shown apart from the item), so that all the messages can be shown at the top.
+ *     </li>
  * <li>The errors are registered in the order Jakarta Validation returns the violations
  *     by default, as Spring's standard validator does. With {@link ErrorOrder#DECLARATION},
  *     they are registered in the order of the declarations of the fields
@@ -86,7 +88,7 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
  */
 public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean {
 
-  private boolean globalErrorsWithItemNames;
+  private boolean addFieldErrorMessagesToGlobalErrors;
 
   private ErrorOrder errorOrder = ErrorOrder.NONE;
 
@@ -98,17 +100,19 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
   public EcuacionLocalValidatorFactoryBean() {}
 
   /**
-   * Sets whether a global error with the message with item names is also registered
-   *     for a violation linked to items.
+   * Sets whether the messages of the field errors are also added to the global errors.
    *
-   * <p>A violation not linked to any item is always registered as a global error.
+   * <p>When {@code true}, a global error is also registered for a violation linked to items.
+   *     Its message has item names (like {@code 'Check-in date' must be less than the value of
+   *     'Check-out date'.}), since it is shown apart from the items.
+   *     A violation not linked to any item is always registered as a global error.
    *     The default value is {@code false}.</p>
    *
-   * @param globalErrorsWithItemNames {@code true} to register global errors also
-   *     for violations linked to items
+   * @param addFieldErrorMessagesToGlobalErrors {@code true} to add the messages of the field
+   *     errors also to the global errors
    */
-  public void setGlobalErrorsWithItemNames(boolean globalErrorsWithItemNames) {
-    this.globalErrorsWithItemNames = globalErrorsWithItemNames;
+  public void setAddFieldErrorMessagesToGlobalErrors(boolean addFieldErrorMessagesToGlobalErrors) {
+    this.addFieldErrorMessagesToGlobalErrors = addFieldErrorMessagesToGlobalErrors;
   }
 
   /**
@@ -233,7 +237,7 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
       }
     }
 
-    if (fields.isEmpty() || globalErrorsWithItemNames) {
+    if (fields.isEmpty() || addFieldErrorMessagesToGlobalErrors) {
       addGlobalError(violation, errors, errorCode, getMessage(rooted, locale, true));
     }
   }
