@@ -21,18 +21,17 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import jp.ecuacion.lib.core.jakartavalidation.constraints.MultiplePropertyPathsValidator;
 import jp.ecuacion.lib.core.util.ConstraintViolationUtil;
 import jp.ecuacion.lib.core.util.ExceptionUtil;
 import jp.ecuacion.lib.core.util.ItemUtil;
 import jp.ecuacion.lib.core.violation.Violations;
+import jp.ecuacion.validation.spring.internal.ViolationErrors;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.Errors;
 import org.springframework.validation.FieldError;
-import org.springframework.validation.ObjectError;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 /**
@@ -248,11 +247,7 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
    *     and an empty list is returned when it's empty (the root bean itself).</p>
    */
   private List<@NonNull String> determineFields(ConstraintViolation<Object> violation) {
-    boolean isMultiplePropertyPathsValidator =
-        violation.getConstraintDescriptor().getConstraintValidatorClasses().stream()
-            .anyMatch(MultiplePropertyPathsValidator.class::isAssignableFrom);
-
-    if (isMultiplePropertyPathsValidator) {
+    if (ViolationErrors.isLinkedByPropertyPathAttribute(violation)) {
       return List.of(ItemUtil.getItemPropertyPaths(violation));
     }
 
@@ -262,20 +257,16 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
 
   private String getMessage(ConstraintViolation<Object> violation, Locale locale,
       boolean showsItemName) {
-    return String.join(" ", ExceptionUtil.getMessageList(Set.of(violation), locale, showsItemName,
-        Violations.newMessageParameters().showsItemNamePath(showsItemName && showItemNamePath)));
+    return ViolationErrors.getMessage(violation, locale, showsItemName,
+        Violations.newMessageParameters().showsItemNamePath(showsItemName && showItemNamePath));
   }
 
   private void addFieldError(ConstraintViolation<Object> violation,
       ConstraintViolation<Object> rooted, Errors errors, String field, String errorCode,
       String message) {
     if (errors instanceof BindingResult bindingResult) {
-      String nestedField = bindingResult.getNestedPath() + field;
-      FieldError error = new FormattedFieldError(errors.getObjectName(), nestedField,
-          getRejectedValue(field, rooted, bindingResult), false,
-          bindingResult.resolveMessageCodes(errorCode, field), null, message);
-      error.wrap(violation);
-      bindingResult.addError(error);
+      ViolationErrors.addFieldError(bindingResult, violation, field,
+          getRejectedValue(field, rooted, bindingResult), errorCode, message);
 
     } else {
       errors.rejectValue(field, errorCode, message);
@@ -285,57 +276,10 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
   private void addGlobalError(ConstraintViolation<Object> violation, Errors errors,
       String errorCode, String message) {
     if (errors instanceof BindingResult bindingResult) {
-      ObjectError error = new FormattedObjectError(errors.getObjectName(),
-          bindingResult.resolveMessageCodes(errorCode), null, message);
-      error.wrap(violation);
-      bindingResult.addError(error);
+      ViolationErrors.addGlobalError(bindingResult, violation, errorCode, message);
 
     } else {
       errors.reject(errorCode, message);
-    }
-  }
-
-  /**
-   * Is a {@link FieldError} whose default message is already formatted.
-   *
-   * <p>The default message is not formatted again by {@code MessageFormat},
-   *     even when {@code spring.messages.always-use-message-format} is {@code true},
-   *     as Spring's standard validator does for a message without placeholders.
-   *     Otherwise single quotes in the message (like {@code 'Check-out date'}) are removed.</p>
-   */
-  private static final class FormattedFieldError extends FieldError {
-
-    private static final long serialVersionUID = 1L;
-
-    private FormattedFieldError(String objectName, String field, @Nullable Object rejectedValue,
-        boolean bindingFailure, String @Nullable [] codes, Object @Nullable [] arguments,
-        String defaultMessage) {
-      super(objectName, field, rejectedValue, bindingFailure, codes, arguments, defaultMessage);
-    }
-
-    @Override
-    public boolean shouldRenderDefaultMessage() {
-      return false;
-    }
-  }
-
-  /**
-   * Is an {@link ObjectError} whose default message is already formatted.
-   *
-   * <p>See {@link FormattedFieldError}.</p>
-   */
-  private static final class FormattedObjectError extends ObjectError {
-
-    private static final long serialVersionUID = 1L;
-
-    private FormattedObjectError(String objectName, String @Nullable [] codes,
-        Object @Nullable [] arguments, String defaultMessage) {
-      super(objectName, codes, arguments, defaultMessage);
-    }
-
-    @Override
-    public boolean shouldRenderDefaultMessage() {
-      return false;
     }
   }
 }
