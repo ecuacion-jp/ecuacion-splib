@@ -219,7 +219,8 @@ public class ViolationBindingResultMapper {
 
     // When no property paths were resolved, or when any path was not found in the form,
     // fall back to a global (top-of-page) error so the message is never silently dropped.
-    boolean needsMsgAtTop = needsMsgAtTopDefault || pathsWereEmpty || anyPathNotFound;
+    boolean needsMsgAtTop = ViolationErrors.isRegisteredAsGlobalError(
+        !pathsWereEmpty && !anyPathNotFound, needsMsgAtTopDefault);
     return addConstraintViolationErrors(br, cv, errorCode, propertyPaths, params, globalParams,
         needsMsgAtItemDefault, needsMsgAtTop, locale);
   }
@@ -288,7 +289,8 @@ public class ViolationBindingResultMapper {
         applyRepresentativePropertyPathFallback(qualifiedPaths, representativePropertyPath);
 
     // Fall back to global when no paths are specified, or when any path was not found in the form.
-    boolean needsMsgAtTop = needsMsgAtTopDefault || inputPaths.length == 0 || anyPathNotFound;
+    boolean needsMsgAtTop = ViolationErrors.isRegisteredAsGlobalError(
+        inputPaths.length > 0 && !anyPathNotFound, needsMsgAtTopDefault);
     return addViolation(br, errorCode, qualifiedPaths, single, needsMsgAtItemDefault, needsMsgAtTop,
         locale);
   }

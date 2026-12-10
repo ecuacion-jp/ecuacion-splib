@@ -240,7 +240,8 @@ public class EcuacionLocalValidatorFactoryBean extends LocalValidatorFactoryBean
       }
     }
 
-    if (fields.isEmpty() || addFieldErrorMessagesToGlobalErrors) {
+    if (ViolationErrors.isRegisteredAsGlobalError(!fields.isEmpty(),
+        addFieldErrorMessagesToGlobalErrors)) {
       addGlobalError(violation, errors, errorCode, getMessage(rooted, locale, true));
     }
   }

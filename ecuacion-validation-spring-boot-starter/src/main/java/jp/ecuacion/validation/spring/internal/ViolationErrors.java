@@ -74,6 +74,25 @@ public final class ViolationErrors {
   }
 
   /**
+   * Returns whether a violation is registered as a global error.
+   *
+   * <p>A violation not linked to any item is always registered as a global error,
+   *     since it cannot be shown next to an item. A violation linked to items is also
+   *     registered as a global error when {@code addFieldErrorMessagesToGlobalErrors}
+   *     ({@code jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors})
+   *     is {@code true}, so that all the messages can be shown at the top.</p>
+   *
+   * @param linkedToItems whether the violation is registered as field errors of items
+   * @param addFieldErrorMessagesToGlobalErrors the value of
+   *     {@code jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors}
+   * @return {@code true} if the violation is registered as a global error
+   */
+  public static boolean isRegisteredAsGlobalError(boolean linkedToItems,
+      boolean addFieldErrorMessagesToGlobalErrors) {
+    return !linkedToItems || addFieldErrorMessagesToGlobalErrors;
+  }
+
+  /**
    * Returns the message parameters to build the messages of the global errors.
    *
    * <p>When {@code showItemNamePath}
