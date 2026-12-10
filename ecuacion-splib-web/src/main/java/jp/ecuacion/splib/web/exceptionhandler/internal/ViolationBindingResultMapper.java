@@ -23,7 +23,6 @@ import java.util.Locale;
 import java.util.Objects;
 import jp.ecuacion.lib.core.exception.ViolationException;
 import jp.ecuacion.lib.core.item.ItemContainer;
-import jp.ecuacion.lib.core.jakartavalidation.constraints.ClassValidator;
 import jp.ecuacion.lib.core.util.ExceptionUtil;
 import jp.ecuacion.lib.core.util.ItemUtil;
 import jp.ecuacion.lib.core.util.PropertiesFileUtil;
@@ -33,6 +32,7 @@ import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.lib.core.violation.Violations.MessageParameters;
 import jp.ecuacion.splib.web.exceptionhandler.SplibWebExceptionHandler;
 import jp.ecuacion.splib.web.form.SplibGeneralForm;
+import jp.ecuacion.validation.spring.internal.ViolationErrors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
@@ -132,7 +132,7 @@ public class ViolationBindingResultMapper {
     String[] propertyPaths;
     boolean anyPathNotFound = false;
 
-    if (isClassValidatorConstraint(cv)) {
+    if (ViolationErrors.isLinkedByPropertyPathAttribute(cv)) {
       // ItemUtil decides the items in the same way as the messages built by ExceptionUtil:
       // the annotation's propertyPath attribute prefixed with the path to the bean
       // (cv.getPropertyPath(), already fully qualified from the form root, e.g. "cloudService"
@@ -184,17 +184,42 @@ public class ViolationBindingResultMapper {
     propertyPaths =
         applyRepresentativePropertyPathFallback(propertyPaths, representativePropertyPath);
 
-    Violations single = new Violations().messageParameters(params).add(cv);
     // When no property paths were resolved, or when any path was not found in the form,
     // fall back to a global (top-of-page) error so the message is never silently dropped.
     boolean needsMsgAtTop = needsMsgAtTopDefault || pathsWereEmpty || anyPathNotFound;
-    return addViolation(br, errorCode, propertyPaths, single, needsMsgAtItemDefault, needsMsgAtTop,
-        locale);
+    return addConstraintViolationErrors(br, cv, errorCode, propertyPaths, params,
+        needsMsgAtItemDefault, needsMsgAtTop, locale);
   }
 
-  private static boolean isClassValidatorConstraint(ConstraintViolation<?> cv) {
-    return cv.getConstraintDescriptor().getConstraintValidatorClasses().stream()
-        .anyMatch(c -> ClassValidator.class.isAssignableFrom(c));
+  /**
+   * Adds at-item / at-top messages for a single {@code ConstraintViolation}
+   *     to the given {@code BindingResult}.
+   *
+   * <p>The errors are registered by {@link ViolationErrors} of
+   *     ecuacion-validation-spring-boot-starter, in the same way as Spring's {@code @Valid}
+   *     with the starter: they have the same error codes as Spring's standard validator,
+   *     and the violation can be obtained by {@code error.unwrap(ConstraintViolation.class)}.
+   *     The rejected value is not set, since the values shown in the page are read from
+   *     the form.</p>
+   *
+   * @return {@code true} if any at-each-item error was added.
+   */
+  private static boolean addConstraintViolationErrors(BindingResult br, ConstraintViolation<?> cv,
+      String errorCode, String[] propertyPaths, MessageParameters params, boolean needsMsgAtItem,
+      boolean needsMsgAtTop, Locale locale) {
+    boolean atEachItemAdded = false;
+    if (propertyPaths.length > 0) {
+      String message = ViolationErrors.getMessage(cv, locale, false, params);
+      for (String propertyPath : propertyPaths) {
+        ViolationErrors.addFieldError(br, cv, propertyPath, null, errorCode, message);
+      }
+      atEachItemAdded = needsMsgAtItem;
+    }
+    if (needsMsgAtTop) {
+      ViolationErrors.addGlobalError(br, cv, errorCode,
+          ViolationErrors.getMessage(cv, locale, true, params));
+    }
+    return atEachItemAdded;
   }
 
   /**
@@ -346,7 +371,8 @@ public class ViolationBindingResultMapper {
   }
 
   /**
-   * Adds at-item / at-top messages for a single violation to the given {@code BindingResult}.
+   * Adds at-item / at-top messages for a single {@code BusinessViolation}
+   *     to the given {@code BindingResult}.
    *
    * @return {@code true} if any at-each-item error was added.
    */

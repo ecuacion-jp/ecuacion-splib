@@ -18,6 +18,7 @@ package jp.ecuacion.splib.web.exceptionhandler.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import jakarta.validation.Constraint;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 import jakarta.validation.Payload;
@@ -37,6 +38,7 @@ import jp.ecuacion.lib.core.util.internal.PropertiesFileUtilBundleReader;
 import jp.ecuacion.lib.core.violation.BusinessViolation;
 import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.lib.validation.constraints.AnyNotNull;
+import jp.ecuacion.lib.validation.constraints.AssertTrueWithPropertyPath;
 import jp.ecuacion.lib.validation.constraints.LessThan;
 import jp.ecuacion.lib.validation.constraints.enums.TypeConversionFromString;
 import jp.ecuacion.splib.core.config.PropertiesFileUtilMessageSource;
@@ -49,6 +51,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
+import org.springframework.validation.ObjectError;
 
 /**
  * Unit tests for {@link ViolationBindingResultMapper#addViolationErrorsToBindingResult}.
@@ -1243,6 +1247,75 @@ class ViolationBindingResultMapperTest {
 
       assertThat(br.getFieldErrorCount()).isEqualTo(1);
       assertThat(br.getFieldErrors().get(0).getField()).isEqualTo("testRecord.nestedList[0].name");
+      assertThat(br.getGlobalErrorCount()).isEqualTo(1); // summary only
+    }
+  }
+
+  // =========================================================================
+  // ConstraintViolation errors are registered in the same way as
+  // ecuacion-validation-spring-boot-starter (ViolationErrors).
+  // =========================================================================
+
+  /**
+   * Test bean for {@code @AssertTrueWithPropertyPath}, which is not a {@code ClassValidator}
+   * but designates the items by its {@code propertyPath} attribute.
+   *
+   * <p>Must be public: Hibernate Validator requires public access to discover method-level
+   * constraints on getter methods.</p>
+   */
+  public static class AssertTrueWithPropertyPathBean {
+    @SuppressWarnings("unused")
+    @Nullable
+    String name;
+
+    @AssertTrueWithPropertyPath(propertyPath = {"name"})
+    public boolean isNameValid() {
+      return false;
+    }
+  }
+
+  @Nested
+  class ConstraintViolation_SameAsStarter {
+
+    @Test
+    void fieldError_hasErrorCodes_andViolation() {
+      ViolationException ex = new ViolationException(new Violations().validate(new CvBean()));
+      BindingResult br = new BeanPropertyBindingResult(new TestForm(), "testForm");
+
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(ex, br, true, false,
+          Locale.ROOT);
+
+      FieldError error = br.getFieldErrors().get(0);
+      assertThat(error.getField()).isEqualTo("testRecord.name");
+      assertThat(error.getCodes()).contains("NotNull.testForm.testRecord.name", "NotNull");
+      assertThat(error.unwrap(ConstraintViolation.class)).isNotNull();
+    }
+
+    @Test
+    void globalError_hasViolation() {
+      ViolationException ex = new ViolationException(new Violations().validate(new CvBean()));
+      BindingResult br = new BeanPropertyBindingResult(new TestForm(), "testForm");
+
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(ex, br, false, true,
+          Locale.ROOT);
+
+      ObjectError error = br.getGlobalErrors().get(0);
+      assertThat(error.getCodes()).contains("NotNull");
+      assertThat(error.unwrap(ConstraintViolation.class)).isNotNull();
+    }
+
+    @Test
+    void assertTrueWithPropertyPath__fieldErrorOnAnnotationPropertyPath() {
+      // Linked to "name" by the propertyPath attribute, not to the getter ("nameValid").
+      ViolationException ex =
+          new ViolationException(new Violations().validate(new AssertTrueWithPropertyPathBean()));
+      BindingResult br = new BeanPropertyBindingResult(new TestForm(), "testForm");
+
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(ex, br, true, false,
+          Locale.ROOT);
+
+      assertThat(br.getFieldErrorCount()).isEqualTo(1);
+      assertThat(br.getFieldErrors().get(0).getField()).isEqualTo("testRecord.name");
       assertThat(br.getGlobalErrorCount()).isEqualTo(1); // summary only
     }
   }
