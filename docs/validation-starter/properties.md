@@ -8,6 +8,11 @@ The starter has the following properties, set in `application.properties`.
 | `jp.ecuacion.validation.spring.error-order` | `declaration` | The order of the errors: `declaration` or `none`. |
 | `jp.ecuacion.validation.spring.show-item-name-path` | `false` | Shows the item names in the messages of the global errors with the item names of their paths. |
 
+The properties can be set in any way Spring Boot supports (like environment variables and
+command line arguments). The same applies to the settings of ecuacion-lib in
+`application.properties` (like `jp.ecuacion.lib.core.item-name.list-index-base`), since the starter
+lets ecuacion-lib read them from Spring's `Environment`.
+
 ## add-field-error-messages-to-global-errors
 
 ```properties

@@ -8,6 +8,10 @@ starter には、`application.properties` で指定する次の設定があり�
 | `jp.ecuacion.validation.spring.error-order` | `declaration` | エラーの順番（`declaration` または `none`） |
 | `jp.ecuacion.validation.spring.show-item-name-path` | `false` | global error のメッセージ中の項目名を、パスの項目名付きで出す |
 
+これらの設定は、Spring Boot が対応するどの方法（環境変数・コマンドライン引数など）でも指定できます。
+`application.properties` に書く ecuacion-lib の設定（`jp.ecuacion.lib.core.item-name.list-index-base` など）も同様です。
+starter が、ecuacion-lib にそれらの値を Spring の `Environment` から読ませるためです。
+
 ## add-field-error-messages-to-global-errors
 
 ```properties
