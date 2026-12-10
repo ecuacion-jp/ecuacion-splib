@@ -20,6 +20,7 @@ otherwise UI-technology-specific.
 
 (modules depending on `ecuacion-splib-core`)
 - `jp.ecuacion.lib:ecuacion-lib-core`
+- `jp.ecuacion.splib:ecuacion-validation-spring-boot-starter`
 
 ### Manual Load Needed Libraries
 

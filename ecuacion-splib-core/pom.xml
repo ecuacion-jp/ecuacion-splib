@@ -76,6 +76,13 @@
 			<artifactId>ecuacion-lib-validation</artifactId>
 		</dependency>
 
+		<!-- ecuacion-splib: the modules of ecuacion-splib validate with the validator of the starter
+			(the application's defaultValidator), and use its settings -->
+		<dependency>
+			<groupId>jp.ecuacion.splib</groupId>
+			<artifactId>ecuacion-validation-spring-boot-starter</artifactId>
+		</dependency>
+
 	</dependencies>
 
 	<build>
