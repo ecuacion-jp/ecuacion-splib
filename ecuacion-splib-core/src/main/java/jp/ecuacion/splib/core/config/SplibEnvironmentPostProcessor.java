@@ -19,7 +19,6 @@ import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
-import jp.ecuacion.lib.core.util.PropertiesFileUtil;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.boot.SpringApplication;
@@ -27,25 +26,18 @@ import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
 
 /**
- * Performs two unrelated pieces of early {@link ConfigurableEnvironment} setup that both
- * need to run as a Spring Boot {@link EnvironmentPostProcessor} (i.e. before most of the
- * application context is available):
+ * Performs early {@link ConfigurableEnvironment} setup that needs to run as a Spring Boot
+ * {@link EnvironmentPostProcessor} (i.e. before most of the application context is available):
+ * falls back to a {@code logback-spring.xml} for logging configuration when nothing has
+ * set {@code logging.config} already — checked in order at: the {@code
+ * jp.ecuacion.splib.core.app-conf-dir} property (see below), {@code
+ * config/logback-spring.xml}, and {@code logback-spring.xml} directly in the current
+ * working directory. See {@link #addLogbackConfigFallback}.
  *
- * <ol>
- *   <li>Registers this application's {@link ConfigurableEnvironment} as the sole source for
- *       {@link PropertiesFileUtil}'s {@code application.properties} lookups, so that Spring
- *       Boot remains the single owner of reading, merging, and resolving {@code
- *       application.properties} (classpath, externalized locations, environment variables,
- *       {@code -D} system properties, profiles, nested {@code ${...}} placeholders — all of
- *       it), while {@link PropertiesFileUtil} still applies its own {@code #{fileKind:key}}
- *       post-processing on top of the resolved value. See {@link #postProcessEnvironment} and
- *       {@link #registerApplicationResolver}.</li>
- *   <li>Falls back to a {@code logback-spring.xml} for logging configuration when nothing has
- *       set {@code logging.config} already — checked in order at: the {@code
- *       jp.ecuacion.splib.core.app-conf-dir} property (see below), {@code
- *       config/logback-spring.xml}, and {@code logback-spring.xml} directly in the current
- *       working directory. See {@link #addLogbackConfigFallback}.</li>
- * </ol>
+ * <p>Registering the {@code Environment} as the source of the {@code application.properties}
+ * lookups of {@code PropertiesFileUtil} is done by
+ * {@code EcuacionLibEnvironmentPostProcessor} of ecuacion-validation-spring-boot-starter,
+ * which ecuacion-splib-core depends on.</p>
  *
  * <p>The {@code jp.ecuacion.splib.core.app-conf-dir} property is how a consuming app that
  * externalizes {@code application.properties} to a directory outside its WAR via {@code
@@ -83,11 +75,9 @@ public class SplibEnvironmentPostProcessor implements EnvironmentPostProcessor {
   public SplibEnvironmentPostProcessor() {}
 
   /**
-   * Registers this {@code environment} as the resolver backing {@link PropertiesFileUtil}'s
-   * {@code application.properties} lookups (see {@link #registerApplicationResolver}), and
-   * (see {@link #addLogbackConfigFallback}) makes {@code config/logback-spring.xml} (or a
-   * root-level {@code logback-spring.xml}) work without needing {@code -Dlogging.config} on
-   * the command line.
+   * Makes {@code config/logback-spring.xml} (or a root-level {@code logback-spring.xml}) work
+   * without needing {@code -Dlogging.config} on the command line
+   * (see {@link #addLogbackConfigFallback}).
    *
    * @param environment the environment to post-process
    * @param application the application to post-process
@@ -95,36 +85,7 @@ public class SplibEnvironmentPostProcessor implements EnvironmentPostProcessor {
   @Override
   public void postProcessEnvironment(ConfigurableEnvironment environment,
       SpringApplication application) {
-    registerApplicationResolver(environment);
     addLogbackConfigFallback(environment);
-  }
-
-  /**
-   * Lets {@link PropertiesFileUtil#getApplication(String)} (and friends, e.g. {@link
-   * jp.ecuacion.lib.core.util.LocaleUtil}) delegate {@code application.properties} lookups
-   * entirely to this application's {@link ConfigurableEnvironment}, which by the time this
-   * method runs already has Spring Boot's own classpath and externalized configuration merged
-   * in (e.g. {@code file:./config/application.properties} next to an executable jar/war,
-   * environment variables, {@code -D} system properties, profiles) — all resolved with Spring
-   * Boot's own precedence and with nested {@code ${...}} placeholders already expanded.
-   *
-   * <p>ecuacion-lib itself never depends on Spring; it only exposes an extension point ({@link
-   * PropertiesFileUtil#setApplicationResolver}) for a framework-specific module such as this
-   * one to plug into. Once registered, it is the sole source for {@code application.properties}
-   * lookups — {@link PropertiesFileUtil} no longer reads {@code application.properties} from
-   * the classpath itself, since there is no supported use case for ecuacion modules (lib or
-   * splib) shipping their own {@code application_*.properties} defaults.</p>
-   *
-   * <p>Registered as a plain lambda delegating to {@code environment::getProperty} rather than
-   * a reference to {@code environment} itself: the {@link PropertiesFileUtil} side stores this
-   * resolver in a single static field, so whichever {@link ConfigurableEnvironment} registered
-   * here last is the one every caller in the JVM sees. That matters only when more than one
-   * Spring context is bootstrapped concurrently in the same JVM (e.g. parallel tests).</p>
-   *
-   * @param environment the environment to resolve {@code application.properties} keys from
-   */
-  private void registerApplicationResolver(ConfigurableEnvironment environment) {
-    PropertiesFileUtil.setApplicationResolver(environment::getProperty);
   }
 
   /**
