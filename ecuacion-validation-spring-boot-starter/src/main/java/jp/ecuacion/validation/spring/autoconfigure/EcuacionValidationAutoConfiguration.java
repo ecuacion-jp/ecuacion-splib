@@ -101,7 +101,7 @@ public final class EcuacionValidationAutoConfiguration {
         environment.getProperty(PROP_KEY_SHOW_ITEM_NAME_PATH, Boolean.class, false));
     // Parsed here so that lowercase values work also without Spring Boot's conversion service.
     factoryBean.setErrorOrder(ErrorOrder.valueOf(environment
-        .getProperty(PROP_KEY_ERROR_ORDER, ErrorOrder.NONE.name()).strip()
+        .getProperty(PROP_KEY_ERROR_ORDER, ErrorOrder.DECLARATION.name()).strip()
         .toUpperCase(Locale.ROOT)));
     return factoryBean;
   }

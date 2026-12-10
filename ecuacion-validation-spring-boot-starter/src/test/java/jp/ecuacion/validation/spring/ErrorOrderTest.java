@@ -95,9 +95,22 @@ class ErrorOrderTest {
   }
 
   @Test
-  @DisplayName("NONE (default): all the errors are registered")
+  @DisplayName("NONE: all the errors are registered")
   void none() {
     assertThat(fields(validate(ErrorOrder.NONE, Locale.ENGLISH)))
         .containsExactlyInAnyOrderElementsOf(DECLARATION_ORDER);
+  }
+
+  @Test
+  @DisplayName("default: DECLARATION")
+  void defaultIsDeclaration() {
+    try (EcuacionLocalValidatorFactoryBean validator = new EcuacionLocalValidatorFactoryBean()) {
+      validator.afterPropertiesSet();
+      ErrorOrderForm form = new ErrorOrderForm();
+      BindingResult bindingResult = new BeanPropertyBindingResult(form, "errorOrderForm");
+      validator.validate(form, bindingResult);
+
+      assertThat(fields(bindingResult)).containsExactlyElementsOf(DECLARATION_ORDER);
+    }
   }
 }
