@@ -19,13 +19,37 @@ import java.util.List;
 import org.jspecify.annotations.NonNull;
 
 /**
- * Response body for a {@code jp.ecuacion.lib.core.exception.ViolationException}, carrying every
- * violation's message — already resolved and localized to the request's locale — for direct
- * display to a human end user.
+ * Response body for validation errors, carrying the messages already resolved and localized
+ * to the request's locale.
  *
- * @param messages the localized violation messages, in the same order as
- *     {@code Violations.getConstraintViolations()} followed by
- *     {@code Violations.getBusinessViolations()}
+ * <p>It's returned for a {@code jp.ecuacion.lib.core.exception.ViolationException} and for
+ *     the violations of Jakarta Validation in controllers ({@code @Valid} and constraints on
+ *     the parameters), in the same way as {@code BindingResult} with
+ *     ecuacion-validation-spring-boot-starter:</p>
+ *
+ * <ul>
+ *   <li>{@code errors}: an error for each item a violation is linked to, with the path of
+ *       the item (like {@code lines[1].quantity}) and the message without item names,
+ *       since the client shows it next to the item.</li>
+ *   <li>{@code messages}: the messages with item names, for a client which shows them in a
+ *       list. A violation not linked to any item is always included. A violation linked to
+ *       items is also included when
+ *       {@code jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors} is
+ *       {@code true}.</li>
+ * </ul>
+ *
+ * @param messages the messages with item names
+ * @param errors the errors linked to items
  */
-public record ViolationsResponse(List<@NonNull String> messages) {
+public record ViolationsResponse(List<@NonNull String> messages,
+    List<ViolationsResponse.@NonNull FieldErrorItem> errors) {
+
+  /**
+   * Is an error linked to an item.
+   *
+   * @param field the path of the item, like {@code lines[1].quantity}
+   * @param message the message without item names
+   */
+  public record FieldErrorItem(String field, String message) {
+  }
 }
