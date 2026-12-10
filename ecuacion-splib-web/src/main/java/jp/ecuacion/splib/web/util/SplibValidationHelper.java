@@ -16,7 +16,6 @@
 package jp.ecuacion.splib.web.util;
 
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Validator;
 import java.lang.reflect.Field;
 import java.util.function.Function;
 import jp.ecuacion.lib.core.util.ItemUtil;
@@ -46,20 +45,20 @@ public class SplibValidationHelper {
   /** Request attribute key used to pass the return view name to the exception handler. */
   public static final String REQUEST_ATTR_RETURN_VIEW = "splibValidationReturnView";
 
+  /** Request attribute key used to pass the validated form to the exception handler. */
+  public static final String REQUEST_ATTR_FORM = "splibValidationForm";
+
   private final HttpServletRequest request;
 
   private final SplibControllerPrepareHelper prepareHelper;
 
   private final SplibLoginStateUtil loginStateUtil;
 
-  private final Validator validator;
-
   SplibValidationHelper(HttpServletRequest request, SplibControllerPrepareHelper prepareHelper,
-      SplibLoginStateUtil loginStateUtil, Validator validator) {
+      SplibLoginStateUtil loginStateUtil) {
     this.request = request;
     this.prepareHelper = prepareHelper;
     this.loginStateUtil = loginStateUtil;
-    this.validator = validator;
   }
 
   /**
@@ -90,7 +89,7 @@ public class SplibValidationHelper {
    */
   public void validate(Object form) {
     Violations violations = new Violations();
-    violations.addAll(validator.validate(form));
+    prepareHelper.addViolationsOf(form, violations);
     validateHtmlItemContainers(form, violations);
     // Unlike SplibGeneralForm#validateNotEmpty, validateNotEmptyForContainer (below) already
     // prefixes its BusinessViolation paths with the containing field name, so a
@@ -111,6 +110,7 @@ public class SplibValidationHelper {
    */
   public void validate(Object form, String returnViewName) {
     request.setAttribute(REQUEST_ATTR_RETURN_VIEW, returnViewName);
+    request.setAttribute(REQUEST_ATTR_FORM, form);
     validate(form);
   }
 

@@ -16,12 +16,16 @@
 package jp.ecuacion.validation.spring.internal;
 
 import jakarta.validation.ConstraintViolation;
+import java.util.Collection;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import jp.ecuacion.lib.core.jakartavalidation.constraints.MultiplePropertyPathsValidator;
+import jp.ecuacion.lib.core.util.ConstraintViolationUtil;
 import jp.ecuacion.lib.core.util.ExceptionUtil;
 import jp.ecuacion.lib.core.util.ItemUtil;
 import jp.ecuacion.lib.core.violation.Violations.MessageParameters;
+import jp.ecuacion.validation.spring.ErrorOrder;
 import org.jspecify.annotations.Nullable;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
@@ -52,6 +56,49 @@ public final class ViolationErrors {
   public static boolean isLinkedByPropertyPathAttribute(ConstraintViolation<?> violation) {
     return violation.getConstraintDescriptor().getConstraintValidatorClasses().stream()
         .anyMatch(MultiplePropertyPathsValidator.class::isAssignableFrom);
+  }
+
+  /**
+   * Returns the violations in the order designated by {@code errorOrder}.
+   *
+   * @param <V> the type of the violations
+   * @param violations the violations
+   * @param errorOrder the order
+   * @return the violations in the order
+   */
+  public static <V extends ConstraintViolation<?>> List<V> order(Collection<V> violations,
+      ErrorOrder errorOrder) {
+    return errorOrder == ErrorOrder.DECLARATION
+        ? ConstraintViolationUtil.sortByDeclarationOrder(violations)
+        : List.copyOf(violations);
+  }
+
+  /**
+   * Returns the message parameters to build the messages of the global errors.
+   *
+   * <p>When {@code showItemNamePath}
+   *     ({@code jp.ecuacion.validation.spring.show-item-name-path}) is {@code true},
+   *     a copy of {@code messageParameters} with {@code showsItemNamePath = true} is returned,
+   *     so that the item names are shown with the item names of their paths.
+   *     It's applied only to the messages of the global errors, not to those of the field
+   *     errors, since they are shown next to the item and the other items in them
+   *     (like the item of a condition) are usually in the same bean.
+   *     {@code messageParameters} itself is not changed.</p>
+   *
+   * @param messageParameters the message parameters
+   * @param showItemNamePath the value of {@code jp.ecuacion.validation.spring.show-item-name-path}
+   * @return the message parameters for the global errors
+   */
+  public static MessageParameters forGlobalErrors(MessageParameters messageParameters,
+      boolean showItemNamePath) {
+    if (!showItemNamePath || messageParameters.showsItemNamePath()) {
+      return messageParameters;
+    }
+
+    return new MessageParameters().showsItemName(messageParameters.showsItemName())
+        .showsItemNamePath(true).messagePrefix(messageParameters.getMessagePrefix())
+        .messagePostfix(messageParameters.getMessagePostfix())
+        .representativePropertyPath(messageParameters.getRepresentativePropertyPath());
   }
 
   /**

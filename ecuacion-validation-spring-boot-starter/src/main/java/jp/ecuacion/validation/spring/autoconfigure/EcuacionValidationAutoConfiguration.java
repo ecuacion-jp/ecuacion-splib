@@ -17,9 +17,9 @@ package jp.ecuacion.validation.spring.autoconfigure;
 
 import jakarta.validation.Validator;
 import jakarta.validation.executable.ExecutableValidator;
-import java.util.Locale;
 import jp.ecuacion.validation.spring.EcuacionLocalValidatorFactoryBean;
 import jp.ecuacion.validation.spring.ErrorOrder;
+import jp.ecuacion.validation.spring.internal.ValidationSettings;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -95,14 +95,11 @@ public final class EcuacionValidationAutoConfiguration {
     MessageInterpolatorFactory interpolatorFactory =
         new MessageInterpolatorFactory(applicationContext);
     factoryBean.setMessageInterpolator(interpolatorFactory.getObject());
-    factoryBean.setAddFieldErrorMessagesToGlobalErrors(environment
-        .getProperty(PROP_KEY_ADD_FIELD_ERROR_MESSAGES_TO_GLOBAL_ERRORS, Boolean.class, false));
-    factoryBean.setShowItemNamePath(
-        environment.getProperty(PROP_KEY_SHOW_ITEM_NAME_PATH, Boolean.class, false));
-    // Parsed here so that lowercase values work also without Spring Boot's conversion service.
-    factoryBean.setErrorOrder(ErrorOrder.valueOf(environment
-        .getProperty(PROP_KEY_ERROR_ORDER, ErrorOrder.DECLARATION.name()).strip()
-        .toUpperCase(Locale.ROOT)));
+    ValidationSettings settings = ValidationSettings.of(environment);
+    factoryBean.setAddFieldErrorMessagesToGlobalErrors(
+        settings.addFieldErrorMessagesToGlobalErrors());
+    factoryBean.setShowItemNamePath(settings.showItemNamePath());
+    factoryBean.setErrorOrder(settings.errorOrder());
     return factoryBean;
   }
 }

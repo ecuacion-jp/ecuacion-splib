@@ -452,7 +452,8 @@ class ViolationBindingResultMapperTest {
 
     assertThatThrownBy(() -> ViolationBindingResultMapper
         .addViolationErrorsToBindingResult(ex, br, false, false, Locale.ROOT))
-        .isInstanceOf(RuntimeException.class).hasMessageContaining("shown-at-each-item");
+        .isInstanceOf(RuntimeException.class).hasMessageContaining("shown-at-each-item")
+        .hasMessageContaining("add-field-error-messages-to-global-errors");
   }
 
   // =========================================================================
@@ -1317,6 +1318,49 @@ class ViolationBindingResultMapperTest {
       assertThat(br.getFieldErrorCount()).isEqualTo(1);
       assertThat(br.getFieldErrors().get(0).getField()).isEqualTo("testRecord.name");
       assertThat(br.getGlobalErrorCount()).isEqualTo(1); // summary only
+    }
+  }
+
+  // =========================================================================
+  // showItemNamePath (jp.ecuacion.validation.spring.show-item-name-path)
+  // =========================================================================
+
+  @Nested
+  class ShowItemNamePath {
+
+    private BindingResult addErrors(boolean showItemNamePath) {
+      // CV: propertyPath="nestedList[0]", annotationPaths=["name"]
+      ViolationException ex =
+          new ViolationException(new Violations().validate(new TestRecordWithNestedList()));
+      BindingResult br =
+          new BeanPropertyBindingResult(new TestFormWithNestedList(), "testFormWithNestedList");
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(ex, br, true, true,
+          showItemNamePath, Locale.ROOT);
+      return br;
+    }
+
+    @Test
+    void appliedOnlyToGlobalErrors() {
+      BindingResult without = addErrors(false);
+      BindingResult with = addErrors(true);
+
+      // The field error is shown next to the item, so the path is not added.
+      assertThat(with.getFieldErrors().get(0).getDefaultMessage())
+          .isEqualTo(without.getFieldErrors().get(0).getDefaultMessage());
+      assertThat(with.getGlobalErrors().get(0).getDefaultMessage())
+          .isNotEqualTo(without.getGlobalErrors().get(0).getDefaultMessage());
+    }
+
+    @Test
+    void violationsMessageParametersNotChanged() {
+      ViolationException ex =
+          new ViolationException(new Violations().validate(new TestRecordWithNestedList()));
+      BindingResult br =
+          new BeanPropertyBindingResult(new TestFormWithNestedList(), "testFormWithNestedList");
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(ex, br, true, true, true,
+          Locale.ROOT);
+
+      assertThat(ex.getViolations().messageParameters().showsItemNamePath()).isFalse();
     }
   }
 }
