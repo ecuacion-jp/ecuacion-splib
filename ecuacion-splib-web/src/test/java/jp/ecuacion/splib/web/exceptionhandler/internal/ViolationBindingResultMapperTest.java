@@ -18,9 +18,9 @@ package jp.ecuacion.splib.web.exceptionhandler.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import jakarta.validation.Constraint;
-import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Payload;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -1254,7 +1254,7 @@ class ViolationBindingResultMapperTest {
 
   // =========================================================================
   // ConstraintViolation errors are registered in the same way as
-  // ecuacion-validation-spring-boot-starter (ViolationErrors).
+  // the validator of ecuacion-splib-core (ViolationErrors).
   // =========================================================================
 
   /**
@@ -1322,7 +1322,7 @@ class ViolationBindingResultMapperTest {
   }
 
   // =========================================================================
-  // showItemNamePath (jp.ecuacion.validation.spring.show-item-name-path)
+  // showItemNamePath (jp.ecuacion.splib.core.validation.show-item-name-path)
   // =========================================================================
 
   @Nested

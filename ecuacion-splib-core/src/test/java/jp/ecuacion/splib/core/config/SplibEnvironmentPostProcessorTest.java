@@ -32,8 +32,7 @@ import org.springframework.core.env.StandardEnvironment;
  * Verifies the logback configuration fallback of {@link SplibEnvironmentPostProcessor}.
  *
  * <p>Registering the {@code Environment} as the source of {@code PropertiesFileUtil} is tested
- * by {@code EcuacionLibEnvironmentPostProcessorTest} of ecuacion-validation-spring-boot-starter.
- * </p>
+ * by {@code EcuacionLibEnvironmentPostProcessorTest}.</p>
  */
 @DisplayName("SplibEnvironmentPostProcessor")
 class SplibEnvironmentPostProcessorTest {

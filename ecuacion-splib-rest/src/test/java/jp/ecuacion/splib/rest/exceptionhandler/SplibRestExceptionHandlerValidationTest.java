@@ -25,7 +25,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jp.ecuacion.lib.core.exception.ViolationException;
 import jp.ecuacion.lib.core.violation.Violations;
-import jp.ecuacion.validation.spring.EcuacionLocalValidatorFactoryBean;
+import jp.ecuacion.splib.core.validation.EcuacionLocalValidatorFactoryBean;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -52,7 +52,7 @@ class SplibRestExceptionHandlerValidationTest {
       "jp.ecuacion.lib.core.util.EmbeddedVariableUtil.paramNotFoundInMap.message";
 
   private static final String ADD_TO_GLOBAL =
-      "jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors";
+      "jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors";
 
   /** Request body. */
   public static class OrderRequest {

@@ -30,10 +30,10 @@ import jp.ecuacion.lib.core.util.PropertyPathUtil;
 import jp.ecuacion.lib.core.violation.BusinessViolation;
 import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.lib.core.violation.Violations.MessageParameters;
+import jp.ecuacion.splib.core.autoconfigure.EcuacionValidationAutoConfiguration;
+import jp.ecuacion.splib.core.validation.internal.ViolationErrors;
 import jp.ecuacion.splib.web.exceptionhandler.SplibWebExceptionHandler;
 import jp.ecuacion.splib.web.form.SplibGeneralForm;
-import jp.ecuacion.validation.spring.autoconfigure.EcuacionValidationAutoConfiguration;
-import jp.ecuacion.validation.spring.internal.ViolationErrors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
@@ -60,7 +60,7 @@ public class ViolationBindingResultMapper {
    * @param needsMsgAtItemDefault value of
    *     {@link SplibWebExceptionHandler#PROP_KEY_SHOWN_AT_EACH_ITEM}
    * @param needsMsgAtTopDefault value of
-   *     {@code jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors}
+   *     {@code jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors}
    * @param locale locale for message resolution
    * @return the same {@code BindingResult}, with errors added
    */
@@ -80,12 +80,12 @@ public class ViolationBindingResultMapper {
    * @param needsMsgAtItemDefault value of
    *     {@link SplibWebExceptionHandler#PROP_KEY_SHOWN_AT_EACH_ITEM}
    * @param needsMsgAtTopDefault value of
-   *     {@code jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors}
-   * @param showItemNamePath value of {@code jp.ecuacion.validation.spring.show-item-name-path}.
+   *     {@code jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors}
+   * @param showItemNamePath value of {@code jp.ecuacion.splib.core.validation.show-item-name-path}.
    *     When {@code true}, the item names in the messages of the global errors of
    *     {@code ConstraintViolation}s are shown with the item names of their paths,
    *     in addition to the violations' own {@code MessageParameters#showsItemNamePath()}.
-   *     As ecuacion-validation-spring-boot-starter does, it does not apply to the messages of
+   *     As the validator of ecuacion-splib-core does, it does not apply to the messages of
    *     the field errors, since they are shown next to the item.
    * @param locale locale for message resolution
    * @return the same {@code BindingResult}, with errors added
@@ -229,9 +229,9 @@ public class ViolationBindingResultMapper {
    * Adds at-item / at-top messages for a single {@code ConstraintViolation}
    *     to the given {@code BindingResult}.
    *
-   * <p>The errors are registered by {@link ViolationErrors} of
-   *     ecuacion-validation-spring-boot-starter, in the same way as Spring's {@code @Valid}
-   *     with the starter: they have the same error codes as Spring's standard validator,
+   * <p>The errors are registered by {@link ViolationErrors}, in the same way as
+   *     Spring's {@code @Valid} with the validator of ecuacion-splib-core:
+   *     they have the same error codes as Spring's standard validator,
    *     and the violation can be obtained by {@code error.unwrap(ConstraintViolation.class)}.
    *     The rejected value is not set, since the values shown in the page are read from
    *     the form.</p>

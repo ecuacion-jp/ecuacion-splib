@@ -1,2 +1,3 @@
 org.springframework.boot.EnvironmentPostProcessor=\
-jp.ecuacion.splib.core.config.SplibEnvironmentPostProcessor
+jp.ecuacion.splib.core.config.SplibEnvironmentPostProcessor,\
+jp.ecuacion.splib.core.autoconfigure.EcuacionLibEnvironmentPostProcessor

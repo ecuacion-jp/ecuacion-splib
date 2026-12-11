@@ -65,7 +65,7 @@ class SplibWebExceptionHandlerAutoConfigurationTest {
         SplibWebExceptionHandlerAutoConfiguration.REMOVED_PROP_KEY_SHOWN_AT_THE_TOP + "=true")
         .run(context -> assertThat(context).hasFailed().getFailure().rootCause()
             .hasMessageContaining(
-                "jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors"));
+                "jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors"));
   }
 
   /**
@@ -109,7 +109,7 @@ class SplibWebExceptionHandlerAutoConfigurationTest {
     when(request.getAttribute(SplibValidationHelper.REQUEST_ATTR_FORM)).thenReturn(form);
     SplibValidationExceptionHandler handler = new SplibValidationExceptionHandler(request,
         new MockEnvironment().withProperty(
-            "jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors", "true"));
+            "jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors", "true"));
     Model model = new ExtendedModelMap();
 
     handler.handleViolationException(new ViolationException(new Violations().validate(form)),

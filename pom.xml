@@ -263,6 +263,11 @@
 			</dependency>
 			<dependency>
 				<groupId>jp.ecuacion.splib</groupId>
+				<artifactId>ecuacion-core-spring-boot-starter</artifactId>
+				<version>${ecuacion-splib.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>jp.ecuacion.splib</groupId>
 				<artifactId>ecuacion-validation-spring-boot-starter</artifactId>
 				<version>${ecuacion-splib.version}</version>
 			</dependency>
@@ -290,7 +295,8 @@
 		<module>ecuacion-splib-web-jpa</module>
 		<module>ecuacion-splib-web-markdown</module>
 		<module>ecuacion-splib-rest</module>
-		<module>ecuacion-validation-spring-boot-starter</module>
+		<module>starter/ecuacion-core-spring-boot-starter</module>
+		<module>starter/ecuacion-validation-spring-boot-starter</module>
 	</modules>
 
 </project>

@@ -25,7 +25,7 @@ import org.jspecify.annotations.NonNull;
  * <p>It's returned for a {@code jp.ecuacion.lib.core.exception.ViolationException} and for
  *     the violations of Jakarta Validation in controllers ({@code @Valid} and constraints on
  *     the parameters), in the same way as {@code BindingResult} with
- *     ecuacion-validation-spring-boot-starter:</p>
+ *     the validator of ecuacion-splib-core:</p>
  *
  * <ul>
  *   <li>{@code errors}: an error for each item a violation is linked to, with the path of
@@ -34,7 +34,7 @@ import org.jspecify.annotations.NonNull;
  *   <li>{@code messages}: the messages with item names, for a client which shows them in a
  *       list. A violation not linked to any item is always included. A violation linked to
  *       items is also included when
- *       {@code jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors} is
+ *       {@code jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors} is
  *       {@code true}.</li>
  * </ul>
  *

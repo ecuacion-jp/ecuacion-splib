@@ -43,6 +43,7 @@ import jp.ecuacion.lib.core.util.internal.PropertiesFileUtilBundleReader;
 import jp.ecuacion.lib.core.violation.BusinessViolation;
 import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.lib.core.violation.Violations.MessageParameters;
+import jp.ecuacion.splib.core.autoconfigure.EcuacionValidationAutoConfiguration;
 import jp.ecuacion.splib.core.exceptionhandler.SplibExceptionHandlerAction;
 import jp.ecuacion.splib.core.record.SplibRecord;
 import jp.ecuacion.splib.web.bean.ReturnUrlBuilder;
@@ -56,7 +57,6 @@ import jp.ecuacion.splib.web.form.SplibEditForm;
 import jp.ecuacion.splib.web.form.SplibGeneralForm;
 import jp.ecuacion.splib.web.service.SplibGeneralService;
 import jp.ecuacion.splib.web.util.SplibLoginStateUtil;
-import jp.ecuacion.validation.spring.autoconfigure.EcuacionValidationAutoConfiguration;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -79,8 +79,8 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.UnsatisfiedServletRequestParameterException;
-import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -286,7 +286,7 @@ class SplibWebExceptionHandlerTest {
   @BeforeEach
   void setUp() {
     handler = new SplibWebExceptionHandler(request, null, loginStateUtil) {};
-    // The setting of ecuacion-validation-spring-boot-starter, read by the handler.
+    // The setting of the validation, read by the handler.
     handler.setEnvironment(new MockEnvironment().withProperty(
         EcuacionValidationAutoConfiguration.PROP_KEY_ADD_FIELD_ERROR_MESSAGES_TO_GLOBAL_ERRORS,
         "true"));

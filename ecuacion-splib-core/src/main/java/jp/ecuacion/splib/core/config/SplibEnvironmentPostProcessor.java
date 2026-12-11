@@ -36,8 +36,7 @@ import org.springframework.core.env.MapPropertySource;
  *
  * <p>Registering the {@code Environment} as the source of the {@code application.properties}
  * lookups of {@code PropertiesFileUtil} is done by
- * {@code EcuacionLibEnvironmentPostProcessor} of ecuacion-validation-spring-boot-starter,
- * which ecuacion-splib-core depends on.</p>
+ * {@link jp.ecuacion.splib.core.autoconfigure.EcuacionLibEnvironmentPostProcessor}.</p>
  *
  * <p>The {@code jp.ecuacion.splib.core.app-conf-dir} property is how a consuming app that
  * externalizes {@code application.properties} to a directory outside its WAR via {@code

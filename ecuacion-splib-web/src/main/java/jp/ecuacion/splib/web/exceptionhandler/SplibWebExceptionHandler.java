@@ -38,6 +38,8 @@ import jp.ecuacion.lib.core.violation.BusinessViolation;
 import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.lib.core.violation.Violations.MessageParameters;
 import jp.ecuacion.splib.core.exceptionhandler.SplibExceptionHandlerAction;
+import jp.ecuacion.splib.core.validation.internal.ValidationSettings;
+import jp.ecuacion.splib.core.validation.internal.ViolationErrors;
 import jp.ecuacion.splib.web.bean.ReturnUrlBuilder;
 import jp.ecuacion.splib.web.bean.WarnMessageBean;
 import jp.ecuacion.splib.web.constant.SplibWebConstants;
@@ -51,8 +53,6 @@ import jp.ecuacion.splib.web.form.SplibGeneralForm;
 import jp.ecuacion.splib.web.util.SplibLoginStateUtil;
 import jp.ecuacion.splib.web.util.SplibSavedModelUtil;
 import jp.ecuacion.splib.web.util.internal.RefererRedirectUtil;
-import jp.ecuacion.validation.spring.internal.ValidationSettings;
-import jp.ecuacion.validation.spring.internal.ViolationErrors;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -82,8 +82,8 @@ public abstract class SplibWebExceptionHandler implements EnvironmentAware {
    * field (default: {@code true}).
    *
    * <p>Whether the messages are also shown at the top of the page is controlled by
-   *     {@code jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors}
-   *     of ecuacion-validation-spring-boot-starter (default: {@code false}).
+   *     {@code jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors}
+   *     (default: {@code false}).
    *     See {@link #addViolationErrorsToBindingResult} for how they are used together.</p>
    */
   public static final String PROP_KEY_SHOWN_AT_EACH_ITEM =
@@ -117,8 +117,8 @@ public abstract class SplibWebExceptionHandler implements EnvironmentAware {
   }
 
   /**
-   * Reads the settings of ecuacion-validation-spring-boot-starter
-   *     ({@code jp.ecuacion.validation.spring.*}), which are also applied to the messages
+   * Reads the settings of the validation
+   *     ({@code jp.ecuacion.splib.core.validation.*}), which are also applied to the messages
    *     of splib-web.
    *
    * @param environment environment
@@ -202,7 +202,7 @@ public abstract class SplibWebExceptionHandler implements EnvironmentAware {
    *
    * @param needsMsgAtItemDefault value of {@link #PROP_KEY_SHOWN_AT_EACH_ITEM}
    * @param needsMsgAtTopDefault value of
-   *     {@code jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors}
+   *     {@code jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors}
    */
   private ModelAndView redirectWithViolations(RedirectAttributes redirectAttributes,
       @Nullable String redirectPath, Violations violations, boolean needsMsgAtItemDefault,
@@ -449,7 +449,7 @@ public abstract class SplibWebExceptionHandler implements EnvironmentAware {
    * @param br the {@code BindingResult} to populate
    * @param needsMsgAtItemDefault value of {@link #PROP_KEY_SHOWN_AT_EACH_ITEM}
    * @param needsMsgAtTopDefault value of
-   *     {@code jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors}
+   *     {@code jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors}
    * @param locale locale for message resolution
    * @return the same {@code BindingResult}, with errors added
    */
@@ -498,7 +498,7 @@ public abstract class SplibWebExceptionHandler implements EnvironmentAware {
     MessageParameters params = exception instanceof ConstraintViolationExceptionWithParameters cvewp
         ? cvewp.getMessageParameters()
         : new MessageParameters();
-    // Added in the order designated by jp.ecuacion.validation.spring.error-order.
+    // Added in the order designated by jp.ecuacion.splib.core.validation.error-order.
     Violations violations = new Violations().messageParameters(params);
     for (ConstraintViolation<?> violation : ViolationErrors
         .order(exception.getConstraintViolations(), validationSettings.errorOrder())) {
