@@ -57,7 +57,7 @@ public class SplibCoreBl {
     if (isDuplicated) {
 
       // The error message can be distinguished by using the value of
-      // jp.ecuacion.splib.web.process-result-message.shown-at-the-top,
+      // jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors,
       // but when itemNameKeys has multiple values its message needs to tell the combination of
       // iutems, which means showing the item names is needed anyway so it doesn't mean much.
       String msgId = "jp.ecuacion.splib.core.service.SplibEditJpaService.message."

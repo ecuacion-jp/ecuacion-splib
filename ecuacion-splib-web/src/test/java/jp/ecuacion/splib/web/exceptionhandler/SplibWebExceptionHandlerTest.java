@@ -43,6 +43,7 @@ import jp.ecuacion.lib.core.util.internal.PropertiesFileUtilBundleReader;
 import jp.ecuacion.lib.core.violation.BusinessViolation;
 import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.lib.core.violation.Violations.MessageParameters;
+import jp.ecuacion.splib.core.autoconfigure.EcuacionValidationAutoConfiguration;
 import jp.ecuacion.splib.core.exceptionhandler.SplibExceptionHandlerAction;
 import jp.ecuacion.splib.core.record.SplibRecord;
 import jp.ecuacion.splib.web.bean.ReturnUrlBuilder;
@@ -71,14 +72,15 @@ import org.slf4j.event.Level;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.UnsatisfiedServletRequestParameterException;
-import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -114,8 +116,7 @@ class SplibWebExceptionHandlerTest {
   // be available before that class is first loaded by any test.
   private static final Map<String, String> APPLICATION_PROPS = Map.of(
       "jp.ecuacion.splib.web.home-page", "/top",
-      SplibWebExceptionHandler.PROP_KEY_SHOWN_AT_EACH_ITEM, "true",
-      SplibWebExceptionHandler.PROP_KEY_SHOWN_AT_THE_TOP, "true");
+      SplibWebExceptionHandler.PROP_KEY_SHOWN_AT_EACH_ITEM, "true");
 
   @BeforeAll
   static void initApplicationProps() {
@@ -285,6 +286,10 @@ class SplibWebExceptionHandlerTest {
   @BeforeEach
   void setUp() {
     handler = new SplibWebExceptionHandler(request, null, loginStateUtil) {};
+    // The setting of the validation, read by the handler.
+    handler.setEnvironment(new MockEnvironment().withProperty(
+        EcuacionValidationAutoConfiguration.PROP_KEY_ADD_FIELD_ERROR_MESSAGES_TO_GLOBAL_ERRORS,
+        "true"));
     LocaleContextHolder.setLocale(Locale.ROOT);
   }
 

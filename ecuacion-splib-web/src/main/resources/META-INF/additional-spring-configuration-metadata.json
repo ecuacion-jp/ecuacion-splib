@@ -71,13 +71,19 @@
   },
   {
     "name": "jp.ecuacion.splib.web.process-result-message.shown-at-the-top",
-    "type": "java.lang.String",
-    "description": "A description for 'jp.ecuacion.splib.web.message.shown-at-the-top'"
+    "type": "java.lang.Boolean",
+    "description": "Removed in 5.0.0. Use 'jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors' instead, which has the same meaning. The application fails to start when it is set.",
+    "deprecation": {
+      "level": "error",
+      "reason": "Replaced by the property of ecuacion-splib-core.",
+      "replacement": "jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors"
+    }
   },
   {
     "name": "jp.ecuacion.splib.web.process-result-message.shown-at-each-item",
-    "type": "java.lang.String",
-    "description": "A description for 'jp.ecuacion.splib.web.message.shown-at-each-item'"
+    "type": "java.lang.Boolean",
+    "description": "Whether the messages of validation errors are shown next to each item. Whether they are also shown at the top of the page is set by 'jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors'. At least one of them must be true.",
+    "defaultValue": true
   },
   {
     "name": "jp.ecuacion.splib.web.switch-user.enabled",

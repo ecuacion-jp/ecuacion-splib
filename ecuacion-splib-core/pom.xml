@@ -33,7 +33,16 @@
 		<!-- spring boot -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter</artifactId>
+		</dependency>
+		<!-- spring-boot-starter-validation: optional. Only needed for the validator of
+			jp.ecuacion.splib.core.validation and its auto-configuration, which work only when
+			it's on the classpath. ecuacion-validation-spring-boot-starter brings it, so that
+			ecuacion-core-spring-boot-starter doesn't. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
+			<optional>true</optional>
 		</dependency>
 
 		<!-- spring security: only for BCryptPasswordEncoder, used by SplibHashedPropertyResolver -->
@@ -73,7 +82,21 @@
 		<!-- ecuacion-lib -->
 		<dependency>
 			<groupId>jp.ecuacion.lib</groupId>
+			<artifactId>ecuacion-lib-core</artifactId>
+		</dependency>
+		<!-- ecuacion-lib-validation: optional, in the same way as spring-boot-starter-validation.
+			Brought by ecuacion-validation-spring-boot-starter. -->
+		<dependency>
+			<groupId>jp.ecuacion.lib</groupId>
 			<artifactId>ecuacion-lib-validation</artifactId>
+			<optional>true</optional>
+		</dependency>
+
+		<!-- test: @Valid in Spring MVC controllers -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc</artifactId>
+			<scope>test</scope>
 		</dependency>
 
 	</dependencies>

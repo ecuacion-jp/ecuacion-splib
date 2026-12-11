@@ -149,3 +149,7 @@ products/
 
 # VS Code (local-only settings)
 .vscode/
+
+# MkDocs
+/site/
+__pycache__/

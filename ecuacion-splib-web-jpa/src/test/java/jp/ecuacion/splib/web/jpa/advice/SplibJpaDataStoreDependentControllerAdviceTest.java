@@ -16,6 +16,7 @@
 package jp.ecuacion.splib.web.jpa.advice;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -60,7 +61,7 @@ class SplibJpaDataStoreDependentControllerAdviceTest {
     advice.executeForAdmin(loginUser);
 
     verify(service, never()).getAdminScope(any());
-    verify(filterUtil, never()).enableAdminScopeFilter(any());
+    verify(filterUtil, never()).enableAdminScopeFilter(anyCollection());
   }
 
   @Test
@@ -71,7 +72,7 @@ class SplibJpaDataStoreDependentControllerAdviceTest {
 
     advice.executeForAdmin(loginUser);
 
-    verify(filterUtil, never()).enableAdminScopeFilter(any());
+    verify(filterUtil, never()).enableAdminScopeFilter(anyCollection());
   }
 
   @Test

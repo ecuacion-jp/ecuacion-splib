@@ -15,29 +15,50 @@
  */
 package jp.ecuacion.splib.rest.exceptionhandler;
 
+import jakarta.validation.ConstraintViolation;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import jp.ecuacion.lib.core.exception.ViolationException;
 import jp.ecuacion.lib.core.logging.DetailLogger;
+import jp.ecuacion.lib.core.util.ConstraintViolationUtil;
 import jp.ecuacion.lib.core.util.ExceptionUtil;
+import jp.ecuacion.lib.core.util.ItemUtil;
 import jp.ecuacion.lib.core.util.LogUtil;
+import jp.ecuacion.lib.core.violation.BusinessViolation;
+import jp.ecuacion.lib.core.violation.Violations;
+import jp.ecuacion.lib.core.violation.Violations.MessageParameters;
 import jp.ecuacion.splib.core.exceptionhandler.SplibExceptionHandlerAction;
 import jp.ecuacion.splib.core.exceptionhandler.SplibRestExceptionHandlerAction;
+import jp.ecuacion.splib.core.validation.internal.ValidationSettings;
+import jp.ecuacion.splib.core.validation.internal.ViolationErrors;
 import jp.ecuacion.splib.rest.dto.ViolationsResponse;
+import jp.ecuacion.splib.rest.dto.ViolationsResponse.FieldErrorItem;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.EnvironmentAware;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.Errors;
+import org.springframework.validation.FieldError;
+import org.springframework.validation.ObjectError;
+import org.springframework.validation.method.ParameterErrors;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.ErrorResponse;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -52,7 +73,20 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
  *       by the app's {@code LocaleResolver} ({@link LocaleContextHolder}), every violation
  *       {@code exception} carries is included (not just the first), and
  *       the status is always {@code 400 Bad Request} — no variety of statuses is needed because
- *       nothing on the calling side is expected to branch on it, only display the text.</li>
+ *       nothing on the calling side is expected to branch on it, only display the text.
+ *       The violations of Jakarta Validation in controllers
+ *       ({@code MethodArgumentNotValidException} for {@code @Valid} and
+ *       {@code HandlerMethodValidationException} for constraints on parameters) are handled
+ *       in the same way, with the messages of ecuacion
+ *       ({@link #handleMethodArgumentNotValid}, {@link #handleHandlerMethodValidationException}).
+ *       The body is a {@link ViolationsResponse}, whose {@code errors} have the paths of the
+ *       items, and whose {@code messages} have the messages with item names.
+ *       A {@code ConstraintViolationException} (like a violation of {@code @Validated} in a
+ *       service, or of an entity validated by JPA) is not handled here, as in Spring: it may
+ *       come from data the server built, so it's treated as an unanticipated exception.
+ *       To return a violation in a service as a {@code 400 Bad Request}, throw
+ *       {@link ViolationException} (like
+ *       {@code new Violations().addAll(validator.validate(request)).throwIfAny()}).</li>
  *   <li>{@link org.springframework.web.server.ResponseStatusException} (and anything else
  *       {@link ResponseEntityExceptionHandler}'s built-in handling deals with) — for a failure
  *       whose message is meant for the developer/system on the other end of the API call (e.g.
@@ -83,7 +117,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
  */
 @RestControllerAdvice(annotations = RestController.class)
 @Order(SplibRestExceptionHandler.ORDER)
-public class SplibRestExceptionHandler extends ResponseEntityExceptionHandler {
+public class SplibRestExceptionHandler extends ResponseEntityExceptionHandler
+    implements EnvironmentAware {
 
   /**
    * The {@link Order} value of this advice: ahead of advices without an explicit order
@@ -96,6 +131,8 @@ public class SplibRestExceptionHandler extends ResponseEntityExceptionHandler {
 
   @Nullable
   private final SplibRestExceptionHandlerAction actionOnThrowable;
+
+  private ValidationSettings validationSettings = ValidationSettings.defaults();
 
   /**
    * Constructs a new instance.
@@ -116,6 +153,18 @@ public class SplibRestExceptionHandler extends ResponseEntityExceptionHandler {
   }
 
   /**
+   * Reads the settings of the validation
+   *     ({@code jp.ecuacion.splib.core.validation.*}), which are also applied to the responses
+   *     of validation errors.
+   *
+   * @param environment environment
+   */
+  @Override
+  public void setEnvironment(Environment environment) {
+    this.validationSettings = ValidationSettings.of(environment);
+  }
+
+  /**
    * Handles {@link ViolationException} — see the class Javadoc for why this gets different
    * treatment (localized, all violations included, fixed status) from
    * {@link org.springframework.web.server.ResponseStatusException}.
@@ -128,24 +177,204 @@ public class SplibRestExceptionHandler extends ResponseEntityExceptionHandler {
    * @param request request (not used; the locale comes from {@link LocaleContextHolder} so
    *     that an app's {@code LocaleResolver} is honored. Kept for signature compatibility)
    * @return {@code 400 Bad Request} with every violation's message, localized
+   *     (see {@link ViolationsResponse} for how they are put into {@code errors} and
+   *     {@code messages})
    */
   @ExceptionHandler(ViolationException.class)
   public ResponseEntity<@NonNull ViolationsResponse> handleViolationException(
       ViolationException exception, WebRequest request) {
 
-    @NonNull List<@NonNull String> messages =
-        ExceptionUtil.getMessageList(exception.getViolations(), LocaleContextHolder.getLocale(),
-            true);
-    dtlLogger.warn(String.join(" / ", messages));
+    ViolationsResponse body = toResponse(exception.getViolations());
+    warn(body);
+    return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+  }
 
-    return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ViolationsResponse(messages));
+  /**
+   * Handles {@link MethodArgumentNotValidException} ({@code @Valid} on a parameter like
+   *     {@code @RequestBody}), returning the errors registered by the validator of
+   *     ecuacion-splib-core as a {@link ViolationsResponse}.
+   *
+   * @return {@code 400 Bad Request} with the field errors in {@code errors}
+   *     and the global errors in {@code messages}
+   */
+  @Override
+  protected @Nullable ResponseEntity<Object> handleMethodArgumentNotValid(
+      MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status,
+      WebRequest request) {
+
+    List<@NonNull String> messages = new ArrayList<>();
+    List<@NonNull FieldErrorItem> errors = new ArrayList<>();
+    addErrors(ex.getBindingResult(), "", messages, errors);
+    ViolationsResponse body = new ViolationsResponse(messages, errors);
+    warn(body);
+    return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(headers).body(body);
+  }
+
+  /**
+   * Handles {@link HandlerMethodValidationException} (constraints on the parameters of
+   *     a controller method, like {@code @RequestParam @Min(1) int page}), returning
+   *     the messages of ecuacion as a {@link ViolationsResponse}.
+   *
+   * <p>The violation of a parameter is linked to the name of the parameter. A parameter
+   *     validated by {@code @Valid} has the errors registered by the validator of ecuacion,
+   *     as in {@link #handleMethodArgumentNotValid}.</p>
+   *
+   * @return {@code 400 Bad Request} with the errors linked to the parameters in
+   *     {@code errors} and the other messages in {@code messages}
+   */
+  @Override
+  protected @Nullable ResponseEntity<Object> handleHandlerMethodValidationException(
+      HandlerMethodValidationException ex, HttpHeaders headers, HttpStatusCode status,
+      WebRequest request) {
+
+    Locale locale = LocaleContextHolder.getLocale();
+    MessageParameters params = Violations.newMessageParameters();
+    MessageParameters globalParams =
+        ViolationErrors.forGlobalErrors(params, validationSettings.showItemNamePath());
+    List<@NonNull String> messages = new ArrayList<>();
+    List<@NonNull FieldErrorItem> errors = new ArrayList<>();
+
+    for (ParameterValidationResult result : ex.getParameterValidationResults()) {
+      String parameterName = Objects.requireNonNullElse(
+          result.getMethodParameter().getParameterName(), "arg" + result.getMethodParameter()
+              .getParameterIndex());
+      String prefix = parameterName + containerElementPath(result);
+
+      if (result instanceof ParameterErrors parameterErrors) {
+        addErrors(parameterErrors, prefix + ".", messages, errors);
+        continue;
+      }
+
+      for (MessageSourceResolvable error : result.getResolvableErrors()) {
+        ConstraintViolation<?> violation = unwrapOrNull(result, error);
+        if (violation == null) {
+          errors.add(new FieldErrorItem(prefix, Objects.toString(error.getDefaultMessage())));
+          continue;
+        }
+
+        errors.add(new FieldErrorItem(prefix,
+            ViolationErrors.getMessage(violation, locale, false, params)));
+        if (ViolationErrors.isRegisteredAsGlobalError(true,
+            validationSettings.addFieldErrorMessagesToGlobalErrors())) {
+          messages.add(ViolationErrors.getMessage(violation, locale, true, globalParams));
+        }
+      }
+    }
+
+    for (MessageSourceResolvable error : ex.getCrossParameterValidationResults()) {
+      messages.add(Objects.toString(error.getDefaultMessage()));
+    }
+
+    ViolationsResponse body = new ViolationsResponse(messages, errors);
+    warn(body);
+    return ResponseEntity.status(HttpStatus.BAD_REQUEST).headers(headers).body(body);
+  }
+
+  /**
+   * Builds a {@link ViolationsResponse} from {@code violations}, in the same way as
+   *     the validator of ecuacion-splib-core registers errors to
+   *     {@code BindingResult}.
+   *
+   * <p>A violation is put into {@code errors} for each item it is linked to, with the message
+   *     without item names. It is also put into {@code messages}, with item names, when it is
+   *     not linked to any item or
+   *     {@code jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors} is
+   *     {@code true}. The order of {@code violations} is kept.</p>
+   */
+  private ViolationsResponse toResponse(Violations violations) {
+    Locale locale = LocaleContextHolder.getLocale();
+    MessageParameters params = violations.messageParameters();
+    MessageParameters globalParams =
+        ViolationErrors.forGlobalErrors(params, validationSettings.showItemNamePath());
+    boolean addFieldErrorMessagesToGlobalErrors =
+        validationSettings.addFieldErrorMessagesToGlobalErrors();
+    List<@NonNull String> messages = new ArrayList<>();
+    List<@NonNull FieldErrorItem> errors = new ArrayList<>();
+
+    for (ConstraintViolation<?> violation : violations.getConstraintViolations()) {
+      String[] fields =
+          ItemUtil.getItemPropertyPaths(ConstraintViolationUtil.toBeanViolation(violation));
+      if (fields.length > 0) {
+        String message = ViolationErrors.getMessage(violation, locale, false, params);
+        for (String field : fields) {
+          errors.add(new FieldErrorItem(field, message));
+        }
+      }
+      if (ViolationErrors.isRegisteredAsGlobalError(fields.length > 0,
+          addFieldErrorMessagesToGlobalErrors)) {
+        messages.add(ViolationErrors.getMessage(violation, locale, true, globalParams));
+      }
+    }
+
+    for (BusinessViolation violation : violations.getBusinessViolations()) {
+      String[] fields = violation.getItemPropertyPaths();
+      if (fields.length > 0) {
+        String message = ExceptionUtil.getMessageList(
+            new Violations().messageParameters(params).add(violation), locale, false).get(0);
+        for (String field : fields) {
+          errors.add(new FieldErrorItem(field, message));
+        }
+      }
+      if (ViolationErrors.isRegisteredAsGlobalError(fields.length > 0,
+          addFieldErrorMessagesToGlobalErrors)) {
+        messages.add(ExceptionUtil.getMessageList(
+            new Violations().messageParameters(globalParams).add(violation), locale, true)
+            .get(0));
+      }
+    }
+
+    return new ViolationsResponse(messages, errors);
+  }
+
+  /**
+   * Adds the field errors of {@code bindingResult} to {@code errors} (with {@code prefix}
+   *     prepended to the paths) and its global errors to {@code messages}.
+   */
+  private static void addErrors(Errors bindingResult, String prefix,
+      List<@NonNull String> messages, List<@NonNull FieldErrorItem> errors) {
+    for (FieldError error : bindingResult.getFieldErrors()) {
+      errors.add(new FieldErrorItem(prefix + error.getField(),
+          Objects.toString(error.getDefaultMessage())));
+    }
+    for (ObjectError error : bindingResult.getGlobalErrors()) {
+      messages.add(Objects.toString(error.getDefaultMessage()));
+    }
+  }
+
+  /**
+   * Returns the path of the element of a container (like {@code [0]} of a {@code List}),
+   *     or an empty string when the parameter is not an element of a container.
+   */
+  private static String containerElementPath(ParameterValidationResult result) {
+    if (result.getContainerIndex() != null) {
+      return "[" + result.getContainerIndex() + "]";
+    }
+    if (result.getContainerKey() != null) {
+      return "[" + result.getContainerKey() + "]";
+    }
+    return "";
+  }
+
+  private static @Nullable ConstraintViolation<?> unwrapOrNull(ParameterValidationResult result,
+      MessageSourceResolvable error) {
+    try {
+      return result.unwrap(error, ConstraintViolation.class);
+    } catch (IllegalArgumentException ex) {
+      return null;
+    }
+  }
+
+  private void warn(ViolationsResponse body) {
+    var logs = new ArrayList<>(body.messages());
+    body.errors().forEach(error -> logs.add(error.field() + ": " + error.message()));
+    dtlLogger.warn(String.join(" / ", logs));
   }
 
   /**
    * Logs every exception {@link ResponseEntityExceptionHandler}'s built-in handling deals with
    * (this includes {@link org.springframework.web.server.ResponseStatusException} and
    * {@link org.springframework.web.ErrorResponseException}, plus e.g.
-   * {@code MethodArgumentNotValidException}, {@code HttpMessageNotReadableException} — anything
+   * {@code HttpMessageNotReadableException} — anything
    * reaching {@code handleException(Exception, WebRequest)}) before producing the response.
    *
    * <p>Without this override, none of those exceptions were logged anywhere: they're handled by

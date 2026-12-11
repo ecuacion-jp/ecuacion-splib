@@ -38,6 +38,8 @@ import jp.ecuacion.lib.core.violation.BusinessViolation;
 import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.lib.core.violation.Violations.MessageParameters;
 import jp.ecuacion.splib.core.exceptionhandler.SplibExceptionHandlerAction;
+import jp.ecuacion.splib.core.validation.internal.ValidationSettings;
+import jp.ecuacion.splib.core.validation.internal.ViolationErrors;
 import jp.ecuacion.splib.web.bean.ReturnUrlBuilder;
 import jp.ecuacion.splib.web.bean.WarnMessageBean;
 import jp.ecuacion.splib.web.constant.SplibWebConstants;
@@ -54,7 +56,9 @@ import jp.ecuacion.splib.web.util.internal.RefererRedirectUtil;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.EnvironmentAware;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -71,23 +75,19 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 /**
  * Provides an exception handler.
  */
-public abstract class SplibWebExceptionHandler {
+public abstract class SplibWebExceptionHandler implements EnvironmentAware {
 
   /**
    * {@code application.properties} key controlling whether messages are shown next to each
-   * field. See {@link #addViolationErrorsToBindingResult} for how it is used together with
-   * {@link #PROP_KEY_SHOWN_AT_THE_TOP}.
+   * field (default: {@code true}).
+   *
+   * <p>Whether the messages are also shown at the top of the page is controlled by
+   *     {@code jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors}
+   *     (default: {@code false}).
+   *     See {@link #addViolationErrorsToBindingResult} for how they are used together.</p>
    */
   public static final String PROP_KEY_SHOWN_AT_EACH_ITEM =
       "jp.ecuacion.splib.web.process-result-message.shown-at-each-item";
-
-  /**
-   * {@code application.properties} key controlling whether messages are shown at the top of
-   * the page. See {@link #addViolationErrorsToBindingResult} for how it is used together with
-   * {@link #PROP_KEY_SHOWN_AT_EACH_ITEM}.
-   */
-  public static final String PROP_KEY_SHOWN_AT_THE_TOP =
-      "jp.ecuacion.splib.web.process-result-message.shown-at-the-top";
 
   private static final String MSG_PREFIX = "jp.ecuacion.splib.web.common.message.";
 
@@ -99,6 +99,8 @@ public abstract class SplibWebExceptionHandler {
   SplibExceptionHandlerAction actionOnThrowable;
 
   private SplibLoginStateUtil loginStateUtil;
+
+  private ValidationSettings validationSettings = ValidationSettings.defaults();
 
   /**
    * Constructs a new instance.
@@ -112,6 +114,18 @@ public abstract class SplibWebExceptionHandler {
     this.request = request;
     this.actionOnThrowable = actionOnThrowable;
     this.loginStateUtil = loginStateUtil;
+  }
+
+  /**
+   * Reads the settings of the validation
+   *     ({@code jp.ecuacion.splib.core.validation.*}), which are also applied to the messages
+   *     of splib-web.
+   *
+   * @param environment environment
+   */
+  @Override
+  public void setEnvironment(Environment environment) {
+    this.validationSettings = ValidationSettings.of(environment);
   }
 
   /**
@@ -187,7 +201,8 @@ public abstract class SplibWebExceptionHandler {
    *     on the redirect target, whichever of the two targets above is used.
    *
    * @param needsMsgAtItemDefault value of {@link #PROP_KEY_SHOWN_AT_EACH_ITEM}
-   * @param needsMsgAtTopDefault value of {@link #PROP_KEY_SHOWN_AT_THE_TOP}
+   * @param needsMsgAtTopDefault value of
+   *     {@code jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors}
    */
   private ModelAndView redirectWithViolations(RedirectAttributes redirectAttributes,
       @Nullable String redirectPath, Violations violations, boolean needsMsgAtItemDefault,
@@ -279,8 +294,8 @@ public abstract class SplibWebExceptionHandler {
     Locale locale = LocaleContextHolder.getLocale();
     MessageParameters params = violations.messageParameters();
 
-    List<@NonNull ConstraintViolation<?>> sortedCvs =
-        ViolationBindingResultMapper.sortedConstraintViolations(violations);
+    // Kept in the order of Violations (see ViolationBindingResultMapper).
+    List<@NonNull ConstraintViolation<?>> sortedCvs = violations.getConstraintViolations();
     List<String> errorMessages = new ArrayList<>();
     for (ConstraintViolation<?> cv : sortedCvs) {
       String prefix = withMessageKey
@@ -380,9 +395,8 @@ public abstract class SplibWebExceptionHandler {
       @Nullable UserDetails loginUser, RedirectAttributes redirectAttributes) {
 
     boolean needsMsgAtItemDefault = Boolean
-        .valueOf(PropertiesFileUtil.getApplicationOrElse(PROP_KEY_SHOWN_AT_EACH_ITEM, "false"));
-    boolean needsMsgAtTopDefault = Boolean
-        .valueOf(PropertiesFileUtil.getApplicationOrElse(PROP_KEY_SHOWN_AT_THE_TOP, "false"));
+        .valueOf(PropertiesFileUtil.getApplicationOrElse(PROP_KEY_SHOWN_AT_EACH_ITEM, "true"));
+    boolean needsMsgAtTopDefault = validationSettings.addFieldErrorMessagesToGlobalErrors();
 
     prepareFormForReturn(loginUser);
 
@@ -434,14 +448,16 @@ public abstract class SplibWebExceptionHandler {
    * @param exception the exception whose violations should be added
    * @param br the {@code BindingResult} to populate
    * @param needsMsgAtItemDefault value of {@link #PROP_KEY_SHOWN_AT_EACH_ITEM}
-   * @param needsMsgAtTopDefault value of {@link #PROP_KEY_SHOWN_AT_THE_TOP}
+   * @param needsMsgAtTopDefault value of
+   *     {@code jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors}
    * @param locale locale for message resolution
    * @return the same {@code BindingResult}, with errors added
    */
   BindingResult addViolationErrorsToBindingResult(ViolationException exception, BindingResult br,
       boolean needsMsgAtItemDefault, boolean needsMsgAtTopDefault, Locale locale) {
     return ViolationBindingResultMapper.addViolationErrorsToBindingResult(exception, br,
-        needsMsgAtItemDefault, needsMsgAtTopDefault, locale);
+        needsMsgAtItemDefault, needsMsgAtTopDefault, validationSettings.showItemNamePath(),
+        locale);
   }
 
   /**
@@ -482,8 +498,12 @@ public abstract class SplibWebExceptionHandler {
     MessageParameters params = exception instanceof ConstraintViolationExceptionWithParameters cvewp
         ? cvewp.getMessageParameters()
         : new MessageParameters();
-    Violations violations =
-        new Violations().addAll(exception.getConstraintViolations()).messageParameters(params);
+    // Added in the order designated by jp.ecuacion.splib.core.validation.error-order.
+    Violations violations = new Violations().messageParameters(params);
+    for (ConstraintViolation<?> violation : ViolationErrors
+        .order(exception.getConstraintViolations(), validationSettings.errorOrder())) {
+      violations.add(violation);
+    }
     return handleViolationException(new ViolationException(violations), loginUser,
         redirectAttributes);
   }

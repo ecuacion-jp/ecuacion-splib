@@ -11,6 +11,8 @@ It is designed to release created war into `tomcat`.
 - Endpoint-prefix security convention — every endpoint is placed under one of four security policies based on its URL prefix
 - API key authentication — header-based (`X-Api-Key`) authentication with a pluggable lookup and plain/hashed comparison mode
 - Common exception handling — `ViolationException`, `ResponseStatusException`, and other uncaught exceptions are each translated into an HTTP response
+  - Validation errors (`ViolationException`, and `@Valid` or constraints on the parameters of a controller) are returned as `400 Bad Request` with the messages of ecuacion: `{"messages": [...], "errors": [{"field": "lines[1].quantity", "message": "..."}]}`. `errors` has the errors linked to items, with their paths; `messages` has the messages with item names, of the violations not linked to any item (and of all the violations when `jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors=true`).
+  - A `ConstraintViolationException` (like `@Validated` in a service, or the validation of an entity by JPA) is treated as an unanticipated exception (`500`), as in Spring. To return a violation in a service as `400`, throw `ViolationException` (like `new Violations().addAll(validator.validate(request)).throwIfAny()`).
 
 See [ecuacion-references-splib](https://references.ecuacion.jp/ecuacion-references-splib/public/showMarkdown/page?id=rest/overview) for details.
 
@@ -22,6 +24,7 @@ See [ecuacion-references-splib](https://references.ecuacion.jp/ecuacion-referenc
 
 (modules depending on `ecuacion-splib-core`)
 - `jp.ecuacion.lib:ecuacion-lib-core`
+- `jp.ecuacion.splib:ecuacion-validation-spring-boot-starter`
 
 ### Manual Load Needed Libraries
 

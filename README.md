@@ -23,6 +23,8 @@ and accelerate development of business applications.
 - `ecuacion-splib-batch` — Spring Batch (job and step listeners)
 - `ecuacion-splib-cli` — Lightweight foundation for one-shot CUI apps (no Spring Batch)
 - `ecuacion-splib-rest` — REST API (exception handling, Spring Security configuration)
+- `ecuacion-core-spring-boot-starter` (in `starter/`) — Makes `ecuacion-lib` read the configuration of Spring Boot (`application.properties` and `spring.messages.basename`) (usable without the other modules)
+- `ecuacion-validation-spring-boot-starter` (in `starter/`) — Makes the validators and messages of `ecuacion-lib-validation` work with Spring's `@Valid`. Includes `ecuacion-core-spring-boot-starter` (usable without the other modules)
 
 `ecuacion-splib` uses `Spring Boot 4`. `ecuacion-lib` and other ecuacion libraries,
 utilities and apps use `Jakarta EE 11` for compatibility.
@@ -37,6 +39,7 @@ This project follows the spirit of [Semantic Versioning](https://semver.org/). M
 
 ## Documentation
 
+- Reference documentation of the starters (`ecuacion-xxx-spring-boot-starter`) - [ecuacion-splib reference](https://ecuacion-jp.github.io/ecuacion-splib/)
 - Official reference documentation - [ecuacion-references-splib](https://references.ecuacion.jp/ecuacion-references-splib/public/showMarkdown/page?id=home)
 - javadoc - [javadoc.io](https://javadoc.io/doc/jp.ecuacion.splib/)
 

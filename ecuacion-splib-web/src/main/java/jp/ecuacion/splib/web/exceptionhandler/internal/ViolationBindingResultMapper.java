@@ -16,27 +16,24 @@
 package jp.ecuacion.splib.web.exceptionhandler.internal;
 
 import jakarta.validation.ConstraintViolation;
-import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import jp.ecuacion.lib.core.exception.ViolationException;
 import jp.ecuacion.lib.core.item.ItemContainer;
-import jp.ecuacion.lib.core.jakartavalidation.constraints.ClassValidator;
 import jp.ecuacion.lib.core.util.ExceptionUtil;
+import jp.ecuacion.lib.core.util.ItemUtil;
 import jp.ecuacion.lib.core.util.PropertiesFileUtil;
 import jp.ecuacion.lib.core.util.PropertyPathUtil;
 import jp.ecuacion.lib.core.violation.BusinessViolation;
 import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.lib.core.violation.Violations.MessageParameters;
+import jp.ecuacion.splib.core.autoconfigure.EcuacionValidationAutoConfiguration;
+import jp.ecuacion.splib.core.validation.internal.ViolationErrors;
 import jp.ecuacion.splib.web.exceptionhandler.SplibWebExceptionHandler;
 import jp.ecuacion.splib.web.form.SplibGeneralForm;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
@@ -55,38 +52,70 @@ public class ViolationBindingResultMapper {
 
   /**
    * Processes violations from the given {@code ViolationException} and adds errors to the
+   * provided {@code BindingResult}, without the item names of the paths
+   * ({@code showItemNamePath = false}).
+   *
+   * @param exception the exception whose violations should be added
+   * @param br the {@code BindingResult} to populate
+   * @param needsMsgAtItemDefault value of
+   *     {@link SplibWebExceptionHandler#PROP_KEY_SHOWN_AT_EACH_ITEM}
+   * @param needsMsgAtTopDefault value of
+   *     {@code jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors}
+   * @param locale locale for message resolution
+   * @return the same {@code BindingResult}, with errors added
+   */
+  public static BindingResult addViolationErrorsToBindingResult(ViolationException exception,
+      BindingResult br, boolean needsMsgAtItemDefault, boolean needsMsgAtTopDefault,
+      Locale locale) {
+    return addViolationErrorsToBindingResult(exception, br, needsMsgAtItemDefault,
+        needsMsgAtTopDefault, false, locale);
+  }
+
+  /**
+   * Processes violations from the given {@code ViolationException} and adds errors to the
    * provided {@code BindingResult}.
    *
    * @param exception the exception whose violations should be added
    * @param br the {@code BindingResult} to populate
    * @param needsMsgAtItemDefault value of
    *     {@link SplibWebExceptionHandler#PROP_KEY_SHOWN_AT_EACH_ITEM}
-   * @param needsMsgAtTopDefault value of {@link SplibWebExceptionHandler#PROP_KEY_SHOWN_AT_THE_TOP}
+   * @param needsMsgAtTopDefault value of
+   *     {@code jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors}
+   * @param showItemNamePath value of {@code jp.ecuacion.splib.core.validation.show-item-name-path}.
+   *     When {@code true}, the item names in the messages of the global errors of
+   *     {@code ConstraintViolation}s are shown with the item names of their paths,
+   *     in addition to the violations' own {@code MessageParameters#showsItemNamePath()}.
+   *     As the validator of ecuacion-splib-core does, it does not apply to the messages of
+   *     the field errors, since they are shown next to the item.
    * @param locale locale for message resolution
    * @return the same {@code BindingResult}, with errors added
    */
   @SuppressWarnings("null")
   public static BindingResult addViolationErrorsToBindingResult(ViolationException exception,
       BindingResult br, boolean needsMsgAtItemDefault, boolean needsMsgAtTopDefault,
-      Locale locale) {
+      boolean showItemNamePath, Locale locale) {
 
     validateMessageDisplayConfig(needsMsgAtItemDefault, needsMsgAtTopDefault);
 
     Violations violations = exception.getViolations();
     MessageParameters params = violations.messageParameters();
+    MessageParameters globalParams = ViolationErrors.forGlobalErrors(params, showItemNamePath);
     // representativePropertyPath is a property of the Violations batch as a whole (via its
     // single MessageParameters), not of any individual violation, so it's resolved once here
     // and passed down as a plain value rather than threading MessageParameters into per-violation
     // methods.
     String representativePropertyPath = resolveRepresentativePropertyPath(br, params);
 
-    List<ConstraintViolation<?>> sortedCvs = sortedConstraintViolations(violations);
+    // Kept in the order of Violations: a Set of violations is added to it in the order of
+    // the declarations of the fields (Violations#addAll), and violations added one by one
+    // keep the order the application added them in.
+    List<ConstraintViolation<?>> sortedCvs = violations.getConstraintViolations();
 
     boolean atEachItemErrorAdded = false;
 
     for (ConstraintViolation<?> cv : sortedCvs) {
-      if (addConstraintViolation(br, cv, params, representativePropertyPath, needsMsgAtItemDefault,
-          needsMsgAtTopDefault, locale)) {
+      if (addConstraintViolation(br, cv, params, globalParams, representativePropertyPath,
+          needsMsgAtItemDefault, needsMsgAtTopDefault, locale)) {
         atEachItemErrorAdded = true;
       }
     }
@@ -110,22 +139,14 @@ public class ViolationBindingResultMapper {
   }
 
   /**
-   * Returns the constraint violations of {@code violations}, sorted by property path,
-   * so that field-level errors are added to the {@code BindingResult} in a deterministic order.
-   */
-  public static List<@NonNull ConstraintViolation<?>> sortedConstraintViolations(
-      Violations violations) {
-    return violations.getConstraintViolations().stream()
-        .sorted(Comparator.comparing(cv -> cv.getPropertyPath().toString())).toList();
-  }
-
-  /**
    * Throws if neither at-item nor at-top messaging is enabled.
    */
   private static void validateMessageDisplayConfig(boolean atItem, boolean atTop) {
     if (!atItem && !atTop) {
       throw new RuntimeException("One of '" + SplibWebExceptionHandler.PROP_KEY_SHOWN_AT_EACH_ITEM
-          + "' or '" + SplibWebExceptionHandler.PROP_KEY_SHOWN_AT_THE_TOP + "' must be true.");
+          + "' or '"
+          + EcuacionValidationAutoConfiguration.PROP_KEY_ADD_FIELD_ERROR_MESSAGES_TO_GLOBAL_ERRORS
+          + "' must be true.");
     }
   }
 
@@ -135,7 +156,8 @@ public class ViolationBindingResultMapper {
    * @return {@code true} if any at-each-item error was added.
    */
   private static boolean addConstraintViolation(BindingResult br, ConstraintViolation<?> cv,
-      MessageParameters params, @Nullable String representativePropertyPath,
+      MessageParameters params, MessageParameters globalParams,
+      @Nullable String representativePropertyPath,
       boolean needsMsgAtItemDefault, boolean needsMsgAtTopDefault, Locale locale) {
     String errorCode =
         cv.getConstraintDescriptor().getAnnotation().annotationType().getSimpleName();
@@ -143,18 +165,18 @@ public class ViolationBindingResultMapper {
     String[] propertyPaths;
     boolean anyPathNotFound = false;
 
-    if (isClassValidatorConstraint(cv)) {
-      String beanPath = cv.getPropertyPath().toString();
-      String[] annotationPaths =
-          getPropertyPathsFromAnnotation(cv.getConstraintDescriptor().getAnnotation());
-      // annotationPaths is guaranteed non-empty by MultiplePropertyPathsValidator.initialize(),
-      // so no length check is needed here.
-      // beanPath is the path (already fully qualified from the form root, e.g. "cloudService"
-      // for a ClassValidator on a @Valid-cascaded nested record) at which the ClassValidator's
-      // target object was found; when non-empty, beanPath + "." + path is therefore usually
+    if (ViolationErrors.isLinkedByPropertyPathAttribute(cv)) {
+      // ItemUtil decides the items in the same way as the messages built by ExceptionUtil:
+      // the annotation's propertyPath attribute prefixed with the path to the bean
+      // (cv.getPropertyPath(), already fully qualified from the form root, e.g. "cloudService"
+      // for a ClassValidator on a @Valid-cascaded nested record), so the result is usually
       // already fully qualified too (e.g. "cloudService.awsAccessKeyId").
-      String[] paths = beanPath.isEmpty() ? annotationPaths
-          : Arrays.stream(annotationPaths).map(p -> beanPath + "." + p).toArray(String[]::new);
+      // When the validator designated a property by addPropertyNode(...) (like a value
+      // which cannot be converted by @LessThan with typeConversionFromString),
+      // only that property is returned.
+      // The paths are guaranteed non-empty by MultiplePropertyPathsValidator.initialize(),
+      // so no length check is needed here.
+      String[] paths = ItemUtil.getItemPropertyPaths(cv);
 
       if (br.getTarget() instanceof SplibGeneralForm form) {
         // For SplibGeneralForm targets, verify each path exists in the form records.
@@ -171,19 +193,11 @@ public class ViolationBindingResultMapper {
     } else {
       String pathStr = cv.getPropertyPath().toString();
       if (pathStr.isEmpty()) {
-        // Class-level constraint (propertyPath is empty): no field to attach the error to,
-        // unless a representativePropertyPath is available to stand in for it.
-        // ExceptionUtil.getMessageList cannot resolve an item name from an empty path
-        // (it throws RequireNonEmptyException inside Item.<init>), so we use the
-        // CV's already-interpolated message directly and register it as a global error.
-        // The error is always shown at the top regardless of the needsMsgAtTop setting.
-        addGlobalError(br, errorCode, cv.getMessage());
-        String[] representativePaths =
-            applyRepresentativePropertyPathFallback(new String[0], representativePropertyPath);
-        if (representativePaths.length > 0) {
-          addFieldError(br, representativePaths[0], cv.getMessage());
-        }
-        return representativePaths.length > 0; // at-each-item error added iff fallback resolved
+        // Class-level constraint placed at the root (propertyPath is empty): no field to attach
+        // the error to, unless a representativePropertyPath is available to stand in for it.
+        // It's not linked to any item, so the message is built by ExceptionUtil without item
+        // names, and it's shown at the top since no paths are resolved (see below).
+        propertyPaths = new String[] {};
       } else if (br.getTarget() instanceof SplibGeneralForm form) {
         // A plain ConstraintViolation's propertyPath is usually already fully qualified from
         // the form root (e.g. "rec.acc.mailAddress"), because the framework's real validation
@@ -203,30 +217,44 @@ public class ViolationBindingResultMapper {
     propertyPaths =
         applyRepresentativePropertyPathFallback(propertyPaths, representativePropertyPath);
 
-    Violations single = new Violations().messageParameters(params).add(cv);
     // When no property paths were resolved, or when any path was not found in the form,
     // fall back to a global (top-of-page) error so the message is never silently dropped.
-    boolean needsMsgAtTop = needsMsgAtTopDefault || pathsWereEmpty || anyPathNotFound;
-    return addViolation(br, errorCode, propertyPaths, single, needsMsgAtItemDefault, needsMsgAtTop,
-        locale);
+    boolean needsMsgAtTop = ViolationErrors.isRegisteredAsGlobalError(
+        !pathsWereEmpty && !anyPathNotFound, needsMsgAtTopDefault);
+    return addConstraintViolationErrors(br, cv, errorCode, propertyPaths, params, globalParams,
+        needsMsgAtItemDefault, needsMsgAtTop, locale);
   }
 
-  private static boolean isClassValidatorConstraint(ConstraintViolation<?> cv) {
-    return cv.getConstraintDescriptor().getConstraintValidatorClasses().stream()
-        .anyMatch(c -> ClassValidator.class.isAssignableFrom(c));
-  }
-
-  private static String[] getPropertyPathsFromAnnotation(Annotation annotation) {
-    try {
-      Method method = annotation.annotationType().getMethod("propertyPath");
-      Object result = method.invoke(annotation);
-      if (result instanceof String[] paths) {
-        return paths;
+  /**
+   * Adds at-item / at-top messages for a single {@code ConstraintViolation}
+   *     to the given {@code BindingResult}.
+   *
+   * <p>The errors are registered by {@link ViolationErrors}, in the same way as
+   *     Spring's {@code @Valid} with the validator of ecuacion-splib-core:
+   *     they have the same error codes as Spring's standard validator,
+   *     and the violation can be obtained by {@code error.unwrap(ConstraintViolation.class)}.
+   *     The rejected value is not set, since the values shown in the page are read from
+   *     the form.</p>
+   *
+   * @return {@code true} if any at-each-item error was added.
+   */
+  private static boolean addConstraintViolationErrors(BindingResult br, ConstraintViolation<?> cv,
+      String errorCode, String[] propertyPaths, MessageParameters params,
+      MessageParameters globalParams, boolean needsMsgAtItem,
+      boolean needsMsgAtTop, Locale locale) {
+    boolean atEachItemAdded = false;
+    if (propertyPaths.length > 0) {
+      String message = ViolationErrors.getMessage(cv, locale, false, params);
+      for (String propertyPath : propertyPaths) {
+        ViolationErrors.addFieldError(br, cv, propertyPath, null, errorCode, message);
       }
-    } catch (NoSuchMethodException | InvocationTargetException | IllegalAccessException ignored) {
-      // annotation doesn't have propertyPath attribute
+      atEachItemAdded = needsMsgAtItem;
     }
-    return new String[] {};
+    if (needsMsgAtTop) {
+      ViolationErrors.addGlobalError(br, cv, errorCode,
+          ViolationErrors.getMessage(cv, locale, true, globalParams));
+    }
+    return atEachItemAdded;
   }
 
   /**
@@ -261,7 +289,8 @@ public class ViolationBindingResultMapper {
         applyRepresentativePropertyPathFallback(qualifiedPaths, representativePropertyPath);
 
     // Fall back to global when no paths are specified, or when any path was not found in the form.
-    boolean needsMsgAtTop = needsMsgAtTopDefault || inputPaths.length == 0 || anyPathNotFound;
+    boolean needsMsgAtTop = ViolationErrors.isRegisteredAsGlobalError(
+        inputPaths.length > 0 && !anyPathNotFound, needsMsgAtTopDefault);
     return addViolation(br, errorCode, qualifiedPaths, single, needsMsgAtItemDefault, needsMsgAtTop,
         locale);
   }
@@ -378,7 +407,8 @@ public class ViolationBindingResultMapper {
   }
 
   /**
-   * Adds at-item / at-top messages for a single violation to the given {@code BindingResult}.
+   * Adds at-item / at-top messages for a single {@code BusinessViolation}
+   *     to the given {@code BindingResult}.
    *
    * @return {@code true} if any at-each-item error was added.
    */

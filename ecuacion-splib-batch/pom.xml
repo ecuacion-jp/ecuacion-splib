@@ -53,6 +53,14 @@
 			<groupId>jp.ecuacion.splib</groupId>
 			<artifactId>ecuacion-splib-core</artifactId>
 		</dependency>
+		<!-- validation: the validator of ecuacion-splib-core and its dependencies, which
+			ecuacion-splib-core has as optional ones. All the modules of ecuacion-splib other than
+			ecuacion-splib-core depend on it, since the applications using them almost always use
+			the validation (see ADR 0027 in ecuacion-internal-docs). -->
+		<dependency>
+			<groupId>jp.ecuacion.splib</groupId>
+			<artifactId>ecuacion-validation-spring-boot-starter</artifactId>
+		</dependency>
 
 	</dependencies>
 </project>

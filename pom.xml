@@ -47,7 +47,7 @@
 		     ecuacion-splib-dependencies, since splib's modules inherit from there, not from this POM. -->
 		<central-publishing.deploymentName>ecuacion-splib-${project.version}</central-publishing.deploymentName>
 		<!-- 3rd party module versions -->
-		<spring-boot.version>4.1.2</spring-boot.version>
+		<spring-boot.version>4.1.3</spring-boot.version>
 		<!-- Spring Cloud release train compatible with spring-boot.version above (per the
 		     spring.io Spring Boot / Spring Cloud compatibility matrix). Only spring-cloud-context
 		     (an optional dependency of ecuacion-splib-core; see its pom.xml) needs a managed
@@ -126,13 +126,21 @@
 					</executions>
 				</plugin>
 
-				<!-- maven-compiler-plugin: -parameters / -Xlint.
+				<!-- maven-compiler-plugin: -parameters / -Xlint / annotation processor.
 				       - -parameters: required by Spring 6+ for @RequestParam / @PathVariable
 				         parameter name resolution. This affects bytecode your own controller
 				         classes need, not just splib's.
 				       - -Xlint:-requires-transitive-automatic: silences a compiler warning
 				         triggered by JPMS automatic modules that Spring Boot dependencies
-				         expose transitively. -->
+				         expose transitively.
+				       - ecuacion-lib-validation-processor: checks the property paths of the
+				         constraints of ecuacion-lib-validation (like propertyPath = "checkIn")
+				         at compile time, so a typo or a renamed field is a compile error.
+				         Since annotationProcessorPaths is specified, annotation processors on the
+				         classpath are not used. When your application uses another annotation
+				         processor (like Lombok), add it in your pom.xml with
+				         <annotationProcessorPaths combine.children="append">, so that this one
+				         is kept. -->
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-compiler-plugin</artifactId>
@@ -141,6 +149,13 @@
 							<arg>-parameters</arg>
 							<arg>-Xlint:-requires-transitive-automatic</arg>
 						</compilerArgs>
+						<annotationProcessorPaths>
+							<path>
+								<groupId>jp.ecuacion.lib</groupId>
+								<artifactId>ecuacion-lib-validation-processor</artifactId>
+								<version>${ecuacion-lib.version}</version>
+							</path>
+						</annotationProcessorPaths>
 					</configuration>
 				</plugin>
 
@@ -246,6 +261,16 @@
 				<artifactId>ecuacion-splib-web-markdown</artifactId>
 				<version>${ecuacion-splib.version}</version>
 			</dependency>
+			<dependency>
+				<groupId>jp.ecuacion.splib</groupId>
+				<artifactId>ecuacion-core-spring-boot-starter</artifactId>
+				<version>${ecuacion-splib.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>jp.ecuacion.splib</groupId>
+				<artifactId>ecuacion-validation-spring-boot-starter</artifactId>
+				<version>${ecuacion-splib.version}</version>
+			</dependency>
 
 			<!-- 3rd party: optional dependencies of splib modules, managed here so that apps using
 			     them can add them without a version -->
@@ -270,6 +295,8 @@
 		<module>ecuacion-splib-web-jpa</module>
 		<module>ecuacion-splib-web-markdown</module>
 		<module>ecuacion-splib-rest</module>
+		<module>starter/ecuacion-core-spring-boot-starter</module>
+		<module>starter/ecuacion-validation-spring-boot-starter</module>
 	</modules>
 
 </project>

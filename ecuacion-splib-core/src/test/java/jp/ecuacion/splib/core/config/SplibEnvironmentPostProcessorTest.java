@@ -21,8 +21,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
-import jp.ecuacion.lib.core.util.PropertiesFileUtil;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -31,44 +29,15 @@ import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
 
 /**
- * Verifies the resolver {@link SplibEnvironmentPostProcessor#postProcessEnvironment} registers:
- * once it has run, {@link PropertiesFileUtil}'s own {@code application.properties} lookups
- * (used by, e.g., {@link jp.ecuacion.lib.core.util.LocaleUtil}) delegate entirely to the Spring
- * {@code Environment} — including a value that exists only there, such as one Spring Boot
- * itself merged in from an externalized {@code application.properties} location (e.g.
- * {@code file:./config/application.properties} next to an executable jar/war) that is not on
- * the classpath.
+ * Verifies the logback configuration fallback of {@link SplibEnvironmentPostProcessor}.
+ *
+ * <p>Registering the {@code Environment} as the source of {@code PropertiesFileUtil} is tested
+ * by {@code EcuacionLibEnvironmentPostProcessorTest}.</p>
  */
 @DisplayName("SplibEnvironmentPostProcessor")
 class SplibEnvironmentPostProcessorTest {
 
   private final SplibEnvironmentPostProcessor processor = new SplibEnvironmentPostProcessor();
-
-  @AfterEach
-  void clearResolver() {
-    PropertiesFileUtil.setApplicationResolver(null);
-  }
-
-  @Test
-  @DisplayName("postProcessEnvironment: a key present only in the Environment "
-      + "(simulating an externally placed application.properties) "
-      + "becomes visible via PropertiesFileUtil.getApplication")
-  void postProcessEnvironment_exposesEnvironmentOnlyKeyToPropertiesFileUtil() {
-    String key = "jp.ecuacion.locale.use-root";
-
-    StandardEnvironment environment = new StandardEnvironment();
-    environment.getPropertySources()
-        .addFirst(new MapPropertySource("simulatedExternalConfig", Map.of(key, "true")));
-
-    // Not visible before the resolver is registered: PropertiesFileUtil only knows the
-    // classpath, and splib-core bundles no application.properties of its own.
-    assertThat(PropertiesFileUtil.hasApplication(key)).isFalse();
-
-    processor.postProcessEnvironment(environment, new SpringApplication());
-
-    assertThat(PropertiesFileUtil.hasApplication(key)).isTrue();
-    assertThat(PropertiesFileUtil.getApplication(key)).isEqualTo("true");
-  }
 
   @Test
   @DisplayName("postProcessEnvironment: a logback-spring.xml found at the "

@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import jakarta.validation.Constraint;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Payload;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -37,6 +38,9 @@ import jp.ecuacion.lib.core.util.internal.PropertiesFileUtilBundleReader;
 import jp.ecuacion.lib.core.violation.BusinessViolation;
 import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.lib.validation.constraints.AnyNotNull;
+import jp.ecuacion.lib.validation.constraints.AssertTrueWithPropertyPath;
+import jp.ecuacion.lib.validation.constraints.LessThan;
+import jp.ecuacion.lib.validation.constraints.enums.TypeConversionFromString;
 import jp.ecuacion.splib.core.config.PropertiesFileUtilMessageSource;
 import jp.ecuacion.splib.core.record.SplibRecord;
 import jp.ecuacion.splib.web.form.SplibGeneralForm;
@@ -47,6 +51,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
+import org.springframework.validation.ObjectError;
 
 /**
  * Unit tests for {@link ViolationBindingResultMapper#addViolationErrorsToBindingResult}.
@@ -192,6 +198,40 @@ class ViolationBindingResultMapperTest {
     @SuppressWarnings("UnusedVariable")
     @Valid
     AnyNotNullRecord rec = new AnyNotNullRecord();
+  }
+
+  /**
+   * {@code SplibRecord} carrying {@code @LessThan} with {@code typeConversionFromString},
+   * whose validator designates the property whose value cannot be converted
+   * by {@code addPropertyNode(...)}.
+   */
+  @LessThan(propertyPath = "amount", baselinePropertyPath = "limit",
+      typeConversionFromString = TypeConversionFromString.NUMBER)
+  private static class LessThanRecord extends SplibRecord implements ItemContainer {
+    @SuppressWarnings({"UnusedVariable", "unused"})
+    String amount;
+    @SuppressWarnings({"UnusedVariable", "unused"})
+    String limit;
+
+    LessThanRecord(String amount, String limit) {
+      this.amount = amount;
+      this.limit = limit;
+    }
+
+    @Override
+    public Item @NonNull [] customizedItems() {
+      return new Item[] {};
+    }
+  }
+
+  private static class TestFormWithLessThanRecord extends SplibGeneralForm {
+    @SuppressWarnings("UnusedVariable")
+    @Valid
+    LessThanRecord rec;
+
+    TestFormWithLessThanRecord(String amount, String limit) {
+      rec = new LessThanRecord(amount, limit);
+    }
   }
 
   /**
@@ -353,6 +393,32 @@ class ViolationBindingResultMapperTest {
   private static class ClassLevelBean {
   }
 
+  /** Same as {@link AlwaysFailClassLevel}, with a message key of ValidationMessages. */
+  @Retention(RetentionPolicy.RUNTIME)
+  @Target(ElementType.TYPE)
+  @Constraint(validatedBy = AlwaysFailClassLevelWithKeyValidator.class)
+  @interface AlwaysFailClassLevelWithKey {
+    String message() default "{jp.ecuacion.splib.web.test.ClassLevelWithKey.message}";
+
+    Class<?>[] groups() default {};
+
+    Class<? extends Payload>[] payload() default {};
+  }
+
+  /** Validator for {@link AlwaysFailClassLevelWithKey}; always returns {@code false}. */
+  public static class AlwaysFailClassLevelWithKeyValidator
+      implements ConstraintValidator<AlwaysFailClassLevelWithKey, Object> {
+    @Override
+    public boolean isValid(@Nullable Object value, @Nullable ConstraintValidatorContext context) {
+      return false;
+    }
+  }
+
+  /** Test bean annotated with {@link AlwaysFailClassLevelWithKey}. */
+  @AlwaysFailClassLevelWithKey
+  private static class ClassLevelWithKeyBean {
+  }
+
   // =========================================================================
   // Setup
   // =========================================================================
@@ -386,7 +452,8 @@ class ViolationBindingResultMapperTest {
 
     assertThatThrownBy(() -> ViolationBindingResultMapper
         .addViolationErrorsToBindingResult(ex, br, false, false, Locale.ROOT))
-        .isInstanceOf(RuntimeException.class).hasMessageContaining("shown-at-each-item");
+        .isInstanceOf(RuntimeException.class).hasMessageContaining("shown-at-each-item")
+        .hasMessageContaining("add-field-error-messages-to-global-errors");
   }
 
   // =========================================================================
@@ -677,17 +744,13 @@ class ViolationBindingResultMapperTest {
   // =========================================================================
   // ConstraintViolation: class-level (propertyPath = "")
   //
-  // "Class-level CV" covers two different patterns, and only one of them
-  // actually reaches this early return:
+  // "Class-level CV" covers two different patterns:
   //
   // - Pattern B (tested here): a constraint whose validator does NOT implement
   //   ClassValidator, annotated directly on a class/record, producing a CV with
-  //   propertyPath="". addConstraintViolation's else-branch short-circuits on
-  //   pathStr.isEmpty() BEFORE addViolation() is ever called, using the CV's
-  //   already-interpolated message as-is (ExceptionUtil.getMessageList cannot
-  //   resolve an item name from an empty path - it would throw
-  //   RequireNonEmptyException inside Item.<init>). This path is unaffected by
-  //   the withItemName fix in addViolation() below.
+  //   propertyPath="". It's not linked to any item, so no property paths are resolved
+  //   and it falls back to a global error. The message is built by ExceptionUtil
+  //   (without item names) like the other violations, so the locale is applied.
   // - Pattern A: a constraint whose validator DOES implement ClassValidator
   //   (e.g. @AnyNotNull), even when placed at the class/root level (empty
   //   beanPath). This does NOT short-circuit - annotationPaths is guaranteed
@@ -731,11 +794,9 @@ class ViolationBindingResultMapperTest {
     }
 
     @Test
-    void atTop_only__usesRawConstraintMessage_unaffectedByWithItemNameFix() {
-      // Pattern B never reaches addViolation()'s withItemName logic at all - it always
-      // uses cv.getMessage() (AlwaysFailClassLevel's message() attribute, a plain string
-      // rather than a "{...}" bundle-key reference, so Hibernate Validator's interpolator
-      // returns it unchanged) regardless of the withItemName fix.
+    void atTop_only__usesConstraintMessage() {
+      // AlwaysFailClassLevel's message() attribute is a plain string rather than a "{...}"
+      // bundle-key reference, so it's shown as it is.
       BindingResult br = newBindingResult();
 
       ViolationBindingResultMapper.addViolationErrorsToBindingResult(classLevelCvOf(), br, false,
@@ -744,6 +805,20 @@ class ViolationBindingResultMapperTest {
       assertThat(br.getGlobalErrorCount()).isEqualTo(1);
       assertThat(br.getGlobalErrors().get(0).getDefaultMessage())
           .isEqualTo("jp.ecuacion.splib.web.test.violation1");
+    }
+
+    @Test
+    void atTop_only__messageIsBuiltForLocale() {
+      // The message is built by ExceptionUtil for the given locale,
+      // not the one interpolated by Hibernate Validator for the default locale.
+      BindingResult br = newBindingResult();
+
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(
+          new ViolationException(new Violations().validate(new ClassLevelWithKeyBean())), br,
+          false, true, Locale.JAPANESE);
+
+      assertThat(br.getGlobalErrorCount()).isEqualTo(1);
+      assertThat(br.getGlobalErrors().get(0).getDefaultMessage()).isEqualTo("フォームが不正です。");
     }
   }
 
@@ -876,6 +951,36 @@ class ViolationBindingResultMapperTest {
 
   @Nested
   class ConstraintViolation_ClassValidatorBased_SplibFormTarget_FullyQualifiedBeanPath {
+
+    @Test
+    void atItem__unconvertibleValue__fieldErrorOnlyOnThatProperty() {
+      // baselinePropertyPath "limit" cannot be converted:
+      // the error is on "rec.limit", not on "rec.amount" (the annotation's propertyPath)
+      TestFormWithLessThanRecord form = new TestFormWithLessThanRecord("500", "abc");
+      ViolationException ex = new ViolationException(new Violations().validate(form));
+      BindingResult br = new BeanPropertyBindingResult(form, "testFormWithLessThanRecord");
+
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(ex, br, true, false,
+          Locale.ROOT);
+
+      assertThat(br.getFieldErrorCount()).isEqualTo(1);
+      assertThat(br.getFieldErrors().get(0).getField()).isEqualTo("rec.limit");
+      assertThat(br.getFieldErrors().get(0).getDefaultMessage()).contains("must be a number");
+      assertThat(br.getGlobalErrorCount()).isEqualTo(1); // summary only
+    }
+
+    @Test
+    void atItem__comparisonViolation__fieldErrorOnAnnotationPropertyPath() {
+      TestFormWithLessThanRecord form = new TestFormWithLessThanRecord("500", "100");
+      ViolationException ex = new ViolationException(new Violations().validate(form));
+      BindingResult br = new BeanPropertyBindingResult(form, "testFormWithLessThanRecord");
+
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(ex, br, true, false,
+          Locale.ROOT);
+
+      assertThat(br.getFieldErrorCount()).isEqualTo(1);
+      assertThat(br.getFieldErrors().get(0).getField()).isEqualTo("rec.amount");
+    }
 
     @Test
     void atItem__fieldErrorOnFullyQualifiedPath_withSummary() {
@@ -1144,6 +1249,118 @@ class ViolationBindingResultMapperTest {
       assertThat(br.getFieldErrorCount()).isEqualTo(1);
       assertThat(br.getFieldErrors().get(0).getField()).isEqualTo("testRecord.nestedList[0].name");
       assertThat(br.getGlobalErrorCount()).isEqualTo(1); // summary only
+    }
+  }
+
+  // =========================================================================
+  // ConstraintViolation errors are registered in the same way as
+  // the validator of ecuacion-splib-core (ViolationErrors).
+  // =========================================================================
+
+  /**
+   * Test bean for {@code @AssertTrueWithPropertyPath}, which is not a {@code ClassValidator}
+   * but designates the items by its {@code propertyPath} attribute.
+   *
+   * <p>Must be public: Hibernate Validator requires public access to discover method-level
+   * constraints on getter methods.</p>
+   */
+  public static class AssertTrueWithPropertyPathBean {
+    @SuppressWarnings("unused")
+    @Nullable
+    String name;
+
+    @AssertTrueWithPropertyPath(propertyPath = {"name"})
+    public boolean isNameValid() {
+      return false;
+    }
+  }
+
+  @Nested
+  class ConstraintViolation_SameAsStarter {
+
+    @Test
+    void fieldError_hasErrorCodes_andViolation() {
+      ViolationException ex = new ViolationException(new Violations().validate(new CvBean()));
+      BindingResult br = new BeanPropertyBindingResult(new TestForm(), "testForm");
+
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(ex, br, true, false,
+          Locale.ROOT);
+
+      FieldError error = br.getFieldErrors().get(0);
+      assertThat(error.getField()).isEqualTo("testRecord.name");
+      assertThat(error.getCodes()).contains("NotNull.testForm.testRecord.name", "NotNull");
+      assertThat(error.unwrap(ConstraintViolation.class)).isNotNull();
+    }
+
+    @Test
+    void globalError_hasViolation() {
+      ViolationException ex = new ViolationException(new Violations().validate(new CvBean()));
+      BindingResult br = new BeanPropertyBindingResult(new TestForm(), "testForm");
+
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(ex, br, false, true,
+          Locale.ROOT);
+
+      ObjectError error = br.getGlobalErrors().get(0);
+      assertThat(error.getCodes()).contains("NotNull");
+      assertThat(error.unwrap(ConstraintViolation.class)).isNotNull();
+    }
+
+    @Test
+    void assertTrueWithPropertyPath__fieldErrorOnAnnotationPropertyPath() {
+      // Linked to "name" by the propertyPath attribute, not to the getter ("nameValid").
+      ViolationException ex =
+          new ViolationException(new Violations().validate(new AssertTrueWithPropertyPathBean()));
+      BindingResult br = new BeanPropertyBindingResult(new TestForm(), "testForm");
+
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(ex, br, true, false,
+          Locale.ROOT);
+
+      assertThat(br.getFieldErrorCount()).isEqualTo(1);
+      assertThat(br.getFieldErrors().get(0).getField()).isEqualTo("testRecord.name");
+      assertThat(br.getGlobalErrorCount()).isEqualTo(1); // summary only
+    }
+  }
+
+  // =========================================================================
+  // showItemNamePath (jp.ecuacion.splib.core.validation.show-item-name-path)
+  // =========================================================================
+
+  @Nested
+  class ShowItemNamePath {
+
+    private BindingResult addErrors(boolean showItemNamePath) {
+      // CV: propertyPath="nestedList[0]", annotationPaths=["name"]
+      ViolationException ex =
+          new ViolationException(new Violations().validate(new TestRecordWithNestedList()));
+      BindingResult br =
+          new BeanPropertyBindingResult(new TestFormWithNestedList(), "testFormWithNestedList");
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(ex, br, true, true,
+          showItemNamePath, Locale.ROOT);
+      return br;
+    }
+
+    @Test
+    void appliedOnlyToGlobalErrors() {
+      BindingResult without = addErrors(false);
+      BindingResult with = addErrors(true);
+
+      // The field error is shown next to the item, so the path is not added.
+      assertThat(with.getFieldErrors().get(0).getDefaultMessage())
+          .isEqualTo(without.getFieldErrors().get(0).getDefaultMessage());
+      assertThat(with.getGlobalErrors().get(0).getDefaultMessage())
+          .isNotEqualTo(without.getGlobalErrors().get(0).getDefaultMessage());
+    }
+
+    @Test
+    void violationsMessageParametersNotChanged() {
+      ViolationException ex =
+          new ViolationException(new Violations().validate(new TestRecordWithNestedList()));
+      BindingResult br =
+          new BeanPropertyBindingResult(new TestFormWithNestedList(), "testFormWithNestedList");
+      ViolationBindingResultMapper.addViolationErrorsToBindingResult(ex, br, true, true, true,
+          Locale.ROOT);
+
+      assertThat(ex.getViolations().messageParameters().showsItemNamePath()).isFalse();
     }
   }
 }
