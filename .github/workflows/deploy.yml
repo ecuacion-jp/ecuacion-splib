@@ -31,6 +31,27 @@ jobs:
       - uses: ecuacion-jp/ecuacion-lib/.github/actions/resolve-tag@main
         id: tag
 
+      # "Update versions" below picks the latest versions on Maven Central, so stop here when the
+      # latest release has not been published there yet. A version pinned in pom.xml (not a SNAPSHOT,
+      # such as on a maintenance branch) is neither checked nor updated. Pin <parent> as well then.
+      - uses: ecuacion-jp/ecuacion-lib/.github/actions/check-published-on-maven-central@main
+        id: lib
+        with:
+          repository: ecuacion-jp/ecuacion-lib
+          group-id: jp.ecuacion.lib
+          artifact-id: ecuacion-lib-dependencies
+          pom: splib/pom.xml
+          version-property: ecuacion-lib.version
+
+      - uses: ecuacion-jp/ecuacion-lib/.github/actions/check-published-on-maven-central@main
+        id: util
+        with:
+          repository: ecuacion-jp/ecuacion-utils
+          group-id: jp.ecuacion.util
+          artifact-id: ecuacion-util-parent
+          pom: splib/pom.xml
+          version-property: ecuacion-util.version
+
       - uses: actions/setup-java@v5
         with:
           java-version: '21'
@@ -59,6 +80,8 @@ jobs:
         working-directory: splib
         env:
           NEW_VERSION: ${{ steps.tag.outputs.value }}
+          LIB_PINNED: ${{ steps.lib.outputs.pinned }}
+          UTIL_PINNED: ${{ steps.util.outputs.pinned }}
         run: |
           # -DprocessAllModules=true on every goal below: ecuacion-splib-dependencies' <parent>
           # points outside the reactor (jp.ecuacion.lib:ecuacion-lib-dependencies), which breaks
@@ -75,8 +98,14 @@ jobs:
           # -DallowPreReleases=true: since versions-maven-plugin 2.25, pre-release versions such as
           # ecuacion-utils' 5.0.0-rc.N are no longer offered by default, which left
           # ecuacion-util.version at its SNAPSHOT value and broke the Maven Central validation.
-          mvn versions:update-parent -DprocessAllModules=true -DallowPreReleases=true -DgenerateBackupPoms=false
-          mvn versions:update-properties -DprocessAllModules=true -Dincludes=jp.ecuacion.lib,jp.ecuacion.util,jp.ecuacion.internal-util,jp.ecuacion.splib -DallowPreReleases=true -DgenerateBackupPoms=false
+          # The ecuacion-splib.version property is already set above, so it is not updated here.
+          if [ "$LIB_PINNED" != "true" ]; then
+            mvn versions:update-parent -DprocessAllModules=true -DallowPreReleases=true -DgenerateBackupPoms=false
+            mvn versions:update-properties -DprocessAllModules=true -Dincludes=jp.ecuacion.lib -DallowPreReleases=true -DgenerateBackupPoms=false
+          fi
+          if [ "$UTIL_PINNED" != "true" ]; then
+            mvn versions:update-properties -DprocessAllModules=true -Dincludes=jp.ecuacion.util -DallowPreReleases=true -DgenerateBackupPoms=false
+          fi
 
       - name: Verify
         working-directory: splib
