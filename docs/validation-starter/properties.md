@@ -4,19 +4,20 @@ The starter has the following properties, set in `application.properties`.
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors` | `false` | Also adds the messages of the field errors to the global errors, with item names. |
-| `jp.ecuacion.validation.spring.error-order` | `declaration` | The order of the errors: `declaration` or `none`. |
-| `jp.ecuacion.validation.spring.show-item-name-path` | `false` | Shows the item names in the messages of the global errors with the item names of their paths. |
+| `jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors` | `false` | Also adds the messages of the field errors to the global errors, with item names. |
+| `jp.ecuacion.splib.core.validation.error-order` | `declaration` | The order of the errors: `declaration` or `none`. |
+| `jp.ecuacion.splib.core.validation.show-item-name-path` | `false` | Shows the item names in the messages of the global errors with the item names of their paths. |
 
 The properties can be set in any way Spring Boot supports (like environment variables and
 command line arguments). The same applies to the settings of ecuacion-lib in
-`application.properties` (like `jp.ecuacion.lib.core.item-name.list-index-base`), since the starter
-lets ecuacion-lib read them from Spring's `Environment`.
+`application.properties` (like `jp.ecuacion.lib.core.item-name.list-index-base`), since the
+[Core Starter](../core-starter/overview.md), included in this starter, lets ecuacion-lib read them
+from Spring's `Environment`.
 
 ## add-field-error-messages-to-global-errors
 
 ```properties
-jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors=true
+jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors=true
 ```
 
 When `true`, a violation linked to items is registered not only as field errors but also as a
@@ -36,7 +37,7 @@ regardless of this property.
 ## error-order
 
 ```properties
-jp.ecuacion.validation.spring.error-order=none
+jp.ecuacion.splib.core.validation.error-order=none
 ```
 
 | Value | Order |
@@ -49,7 +50,7 @@ See [Order of the errors](binding-result.md#order-of-the-errors).
 ## show-item-name-path
 
 ```properties
-jp.ecuacion.validation.spring.show-item-name-path=true
+jp.ecuacion.splib.core.validation.show-item-name-path=true
 ```
 
 When `true`, the item names in the messages of the global errors are shown with the item names

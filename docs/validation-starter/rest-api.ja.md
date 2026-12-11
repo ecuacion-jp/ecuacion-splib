@@ -114,8 +114,8 @@ public class ValidationErrorHandler {
 次の設定を指定し（[設定プロパティ](properties.md) 参照）、
 
 ```properties
-jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors=true
-jp.ecuacion.validation.spring.show-item-name-path=true
+jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors=true
+jp.ecuacion.splib.core.validation.show-item-name-path=true
 ```
 
 global error も返します。

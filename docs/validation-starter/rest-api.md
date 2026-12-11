@@ -100,8 +100,8 @@ a log), set the following properties
 (see [Configuration Properties](properties.md)):
 
 ```properties
-jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors=true
-jp.ecuacion.validation.spring.show-item-name-path=true
+jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors=true
+jp.ecuacion.splib.core.validation.show-item-name-path=true
 ```
 
 and return the global errors too:

@@ -45,9 +45,10 @@ ecuacion-lib reference for the details.
 
 !!! note "spring.messages.basename"
     ecuacion-lib reads the message files by itself, not through Spring's `MessageSource`.
-    The starter registers the base names of `spring.messages.basename` to ecuacion-lib at
-    startup, so the files with any names (like `i18n/app-messages`) are read by ecuacion-lib too,
-    as files of `messages.properties`. A key defined in more than one of the files
+    The [Core Starter](../core-starter/overview.md), included in this starter, registers the
+    base names of `spring.messages.basename` to ecuacion-lib at startup, so the files with any
+    names (like `i18n/app-messages`) are read by ecuacion-lib too, as files of
+    `messages.properties`. A key defined in more than one of the files
     (including `messages.properties` on the root of the classpath) is reported as an error.
 
 ## Languages
