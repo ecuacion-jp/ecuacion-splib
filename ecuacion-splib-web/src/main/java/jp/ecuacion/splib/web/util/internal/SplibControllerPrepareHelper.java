@@ -16,7 +16,6 @@
 package jp.ecuacion.splib.web.util.internal;
 
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.lang.reflect.Field;
 import java.util.List;
@@ -24,12 +23,12 @@ import java.util.Objects;
 import java.util.function.Function;
 import jp.ecuacion.lib.core.violation.BusinessViolation;
 import jp.ecuacion.lib.core.violation.Violations;
+import jp.ecuacion.splib.core.validation.internal.ValidationSettings;
+import jp.ecuacion.splib.core.validation.internal.ViolationErrors;
 import jp.ecuacion.splib.ui.util.SplibViolationUtil;
 import jp.ecuacion.splib.web.form.SplibGeneralForm;
 import jp.ecuacion.splib.web.util.SplibLoginStateUtil;
 import jp.ecuacion.splib.web.util.SplibSecurityUtil.RolesAndAuthoritiesBean;
-import jp.ecuacion.validation.spring.internal.ValidationSettings;
-import jp.ecuacion.validation.spring.internal.ViolationErrors;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -66,15 +65,14 @@ public class SplibControllerPrepareHelper {
    * Validates {@code form} by Jakarta Validation and adds the violations to {@code violations}.
    *
    * <p>The violations are added in the order designated by
-   *     {@code jp.ecuacion.validation.spring.error-order} of
-   *     ecuacion-validation-spring-boot-starter, in the same way as Spring's {@code @Valid}
-   *     with the starter.</p>
+   *     {@code jp.ecuacion.splib.core.validation.error-order}, in the same way as
+   *     Spring's {@code @Valid} with the validator of ecuacion-splib-core.</p>
    *
    * @param form the form to validate
    * @param violations the violations to add to
    */
   public void addViolationsOf(Object form, Violations violations) {
-    for (ConstraintViolation<Object> violation : ViolationErrors.order(validator.validate(form),
+    for (var violation : ViolationErrors.order(validator.validate(form),
         validationSettings.errorOrder())) {
       violations.add(violation);
     }

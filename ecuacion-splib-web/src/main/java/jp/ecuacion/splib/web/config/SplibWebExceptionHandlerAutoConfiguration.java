@@ -28,13 +28,13 @@ import jp.ecuacion.lib.core.util.PropertiesFileUtil;
 import jp.ecuacion.lib.core.violation.BusinessViolation;
 import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.lib.core.violation.Violations.MessageParameters;
+import jp.ecuacion.splib.core.autoconfigure.EcuacionValidationAutoConfiguration;
+import jp.ecuacion.splib.core.validation.internal.ValidationSettings;
 import jp.ecuacion.splib.web.constant.SplibWebConstants;
 import jp.ecuacion.splib.web.exceptionhandler.SplibWebExceptionHandler;
 import jp.ecuacion.splib.web.exceptionhandler.internal.ViolationBindingResultMapper;
 import jp.ecuacion.splib.web.util.SplibValidationHelper;
 import jp.ecuacion.splib.web.util.internal.RefererRedirectUtil;
-import jp.ecuacion.validation.spring.autoconfigure.EcuacionValidationAutoConfiguration;
-import jp.ecuacion.validation.spring.internal.ValidationSettings;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -66,8 +66,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  * <p>Messages are shown next to each field when
  *     {@code jp.ecuacion.splib.web.process-result-message.shown-at-each-item} is {@code true}
  *     (default), and also at the top of the page when
- *     {@code jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors} of
- *     ecuacion-validation-spring-boot-starter is {@code true} (default: {@code false}),
+ *     {@code jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors}
+ *     is {@code true} (default: {@code false}),
  *     in the same way as {@link SplibWebExceptionHandler}.</p>
  *
  * <p>It also rejects the property
@@ -91,7 +91,7 @@ public class SplibWebExceptionHandlerAutoConfiguration {
       throw new IllegalStateException("'" + REMOVED_PROP_KEY_SHOWN_AT_THE_TOP
           + "' was removed in ecuacion-splib 5.0.0. Use '"
           + EcuacionValidationAutoConfiguration.PROP_KEY_ADD_FIELD_ERROR_MESSAGES_TO_GLOBAL_ERRORS
-          + "' of ecuacion-validation-spring-boot-starter instead (the same meaning).");
+          + "' instead (the same meaning).");
     }
   }
 

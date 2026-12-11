@@ -59,8 +59,8 @@ public class SplibCoreConfig {
    * getItemName}/{@code getConstant}/{@code getEnumName}, are unaffected either way.</p>
    *
    * <p>The basenames in {@code spring.messages.basename} are registered to
-   * {@link PropertiesFileUtil} by {@code EcuacionLibEnvironmentPostProcessor} of
-   * ecuacion-validation-spring-boot-starter, which ecuacion-splib-core depends on,
+   * {@link PropertiesFileUtil} by
+   * {@link jp.ecuacion.splib.core.autoconfigure.EcuacionLibEnvironmentPostProcessor},
    * so files with any names (like {@code i18n/app-messages}) are read by this message source.
    * </p>
    *

@@ -31,10 +31,10 @@ import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.lib.core.violation.Violations.MessageParameters;
 import jp.ecuacion.splib.core.exceptionhandler.SplibExceptionHandlerAction;
 import jp.ecuacion.splib.core.exceptionhandler.SplibRestExceptionHandlerAction;
+import jp.ecuacion.splib.core.validation.internal.ValidationSettings;
+import jp.ecuacion.splib.core.validation.internal.ViolationErrors;
 import jp.ecuacion.splib.rest.dto.ViolationsResponse;
 import jp.ecuacion.splib.rest.dto.ViolationsResponse.FieldErrorItem;
-import jp.ecuacion.validation.spring.internal.ValidationSettings;
-import jp.ecuacion.validation.spring.internal.ViolationErrors;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.EnvironmentAware;
@@ -153,8 +153,8 @@ public class SplibRestExceptionHandler extends ResponseEntityExceptionHandler
   }
 
   /**
-   * Reads the settings of ecuacion-validation-spring-boot-starter
-   *     ({@code jp.ecuacion.validation.spring.*}), which are also applied to the responses
+   * Reads the settings of the validation
+   *     ({@code jp.ecuacion.splib.core.validation.*}), which are also applied to the responses
    *     of validation errors.
    *
    * @param environment environment
@@ -192,7 +192,7 @@ public class SplibRestExceptionHandler extends ResponseEntityExceptionHandler
   /**
    * Handles {@link MethodArgumentNotValidException} ({@code @Valid} on a parameter like
    *     {@code @RequestBody}), returning the errors registered by the validator of
-   *     ecuacion-validation-spring-boot-starter as a {@link ViolationsResponse}.
+   *     ecuacion-splib-core as a {@link ViolationsResponse}.
    *
    * @return {@code 400 Bad Request} with the field errors in {@code errors}
    *     and the global errors in {@code messages}
@@ -216,7 +216,7 @@ public class SplibRestExceptionHandler extends ResponseEntityExceptionHandler
    *     the messages of ecuacion as a {@link ViolationsResponse}.
    *
    * <p>The violation of a parameter is linked to the name of the parameter. A parameter
-   *     validated by {@code @Valid} has the errors registered by the validator of the starter,
+   *     validated by {@code @Valid} has the errors registered by the validator of ecuacion,
    *     as in {@link #handleMethodArgumentNotValid}.</p>
    *
    * @return {@code 400 Bad Request} with the errors linked to the parameters in
@@ -272,13 +272,13 @@ public class SplibRestExceptionHandler extends ResponseEntityExceptionHandler
 
   /**
    * Builds a {@link ViolationsResponse} from {@code violations}, in the same way as
-   *     the validator of ecuacion-validation-spring-boot-starter registers errors to
+   *     the validator of ecuacion-splib-core registers errors to
    *     {@code BindingResult}.
    *
    * <p>A violation is put into {@code errors} for each item it is linked to, with the message
    *     without item names. It is also put into {@code messages}, with item names, when it is
    *     not linked to any item or
-   *     {@code jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors} is
+   *     {@code jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors} is
    *     {@code true}. The order of {@code violations} is kept.</p>
    */
   private ViolationsResponse toResponse(Violations violations) {
@@ -365,7 +365,7 @@ public class SplibRestExceptionHandler extends ResponseEntityExceptionHandler
   }
 
   private void warn(ViolationsResponse body) {
-    List<String> logs = new ArrayList<>(body.messages());
+    var logs = new ArrayList<>(body.messages());
     body.errors().forEach(error -> logs.add(error.field() + ": " + error.message()));
     dtlLogger.warn(String.join(" / ", logs));
   }
