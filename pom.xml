@@ -47,6 +47,8 @@
 		     ecuacion-splib-dependencies, since splib's modules inherit from there, not from this POM. -->
 		<central-publishing.deploymentName>ecuacion-splib-${project.version}</central-publishing.deploymentName>
 		<!-- 3rd party module versions -->
+		<!-- spring-boot.version is also defined in ecuacion-splib-dependencies/pom.xml, which can't
+		     inherit it from here. Change both together (checked in ci.yml). -->
 		<spring-boot.version>4.1.3</spring-boot.version>
 		<!-- Spring Cloud release train compatible with spring-boot.version above (per the
 		     spring.io Spring Boot / Spring Cloud compatibility matrix). Only spring-cloud-context

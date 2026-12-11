@@ -39,6 +39,23 @@ jobs:
         with:
           path: ecuacion-splib
 
+      # ecuacion-splib-dependencies can't inherit the property from ecuacion-splib-parent (it only
+      # imports it as a BOM), so the version is defined in both and has to be kept the same.
+      - name: Check that spring-boot.version is the same in both POMs
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: ecuacion-splib
+        run: |
+          read_version() {
+            sed -n 's|.*<spring-boot.version>\(.*\)</spring-boot.version>.*|\1|p' "$1"
+          }
+          parent=$(read_version pom.xml)
+          dependencies=$(read_version ecuacion-splib-dependencies/pom.xml)
+          if [ -z "$parent" ] || [ "$parent" != "$dependencies" ]; then
+            echo "::error::spring-boot.version differs: pom.xml has '$parent', ecuacion-splib-dependencies/pom.xml has '$dependencies'. Set both to the same version."
+            exit 1
+          fi
+          echo "spring-boot.version is $parent in both POMs."
+
       - uses: actions/setup-java@v5
         with:
           java-version: '21'
