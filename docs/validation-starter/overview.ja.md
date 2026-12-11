@@ -5,7 +5,8 @@
 Spring の `@Valid` のまま使えるようにする starter です。
 Controller もテンプレートも、いつもの `@Valid`・`BindingResult`・`th:errors` のままです。
 
-ecuacion-splib の他のモジュールには依存しないため、どの Spring Boot アプリでも使えます。
+ecuacion-splib の他のモジュールなしで、どの Spring Boot アプリでも使えます。
+ecuacion-lib が Spring Boot の設定を読むようにする [Core Starter](../core-starter/overview.md) も含んでいます。
 
 ## 何が解決するか
 
@@ -36,8 +37,10 @@ starter を使うと、次のようになります。
 </dependency>
 ```
 
-`spring-boot-starter-validation` と `ecuacion-lib-validation`（と `ecuacion-lib-core`）は、この依存から一緒に入るため、
-ほかに足すものはありません。
+`spring-boot-starter-validation`、`ecuacion-lib-validation`（と `ecuacion-lib-core`）、`ecuacion-core-spring-boot-starter` は、
+この依存から一緒に入るため、ほかに足すものはありません。
+starter の公開 API は、このリファレンスに書かれている機能です。
+バリデーターを実装している `ecuacion-splib-core` も一緒に入りますが、そのほかのクラスはプレリリースで、今後変わる可能性があります。
 
 自動設定により、Spring Boot の既定の validator（`defaultValidator`）が `EcuacionLocalValidatorFactoryBean` に置き換わります。
 Spring Boot と同じ方法（同じ Bean 名・`ValidationConfigurationCustomizer`・message interpolator）で登録されるため、

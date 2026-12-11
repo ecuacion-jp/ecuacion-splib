@@ -23,7 +23,7 @@ field error のメッセージは項目の横に出すため、その項目自�
 global error のメッセージは項目から離れた場所に出すため、項目名が入ります。
 
 field error のメッセージを画面の上部にも出したい場合は、
-`jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors=true` を指定します
+`jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors=true` を指定します
 （[設定プロパティ](properties.md) 参照）。
 
 Thymeleaf では、field error は `th:errors` で、global error は `#fields.globalErrors()` で表示します。
@@ -47,7 +47,7 @@ Thymeleaf では、field error は `th:errors` で、global error は `#fields.g
 そのため、`getFieldErrors()`・`getGlobalErrors()`・`#fields.globalErrors()` は、常に画面の項目と同じ順でエラーを返します。
 
 Spring 標準の validator では、順番は決まっていません。Hibernate Validator が違反を `Set` で返すため、
-入力値やロケールによって変わります。その順番にしたい場合は、`jp.ecuacion.validation.spring.error-order=none` を指定します。
+入力値やロケールによって変わります。その順番にしたい場合は、`jp.ecuacion.splib.core.validation.error-order=none` を指定します。
 
 ## バインドに失敗したフィールド
 

@@ -5,8 +5,9 @@
 just by adding it to your dependencies. Controllers and templates stay as usual:
 `@Valid`, `BindingResult` and `th:errors`.
 
-It does not depend on the other ecuacion-splib modules, so it can be used in any Spring Boot
-application.
+It can be used in any Spring Boot application, without the other ecuacion-splib modules.
+It includes the [Core Starter](../core-starter/overview.md), which makes ecuacion-lib read the
+configuration of Spring Boot.
 
 ## What it solves
 
@@ -39,8 +40,11 @@ Add the dependency to your `pom.xml`.
 </dependency>
 ```
 
-`spring-boot-starter-validation` and `ecuacion-lib-validation` (with `ecuacion-lib-core`) come
-with it, so nothing else is needed.
+`spring-boot-starter-validation`, `ecuacion-lib-validation` (with `ecuacion-lib-core`) and
+`ecuacion-core-spring-boot-starter` come with it, so nothing else is needed.
+The features described in this reference are the public API of the starter. It also brings
+`ecuacion-splib-core`, where the validator is implemented, whose other classes are pre-release
+and may change.
 
 The auto-configuration replaces Spring Boot's default validator (`defaultValidator`) with
 `EcuacionLocalValidatorFactoryBean`. It's registered in the same way as Spring Boot's (the same

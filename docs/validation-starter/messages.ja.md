@@ -38,7 +38,7 @@ lines.productCode=商品コード
 
 !!! note "spring.messages.basename"
     ecuacion-lib は、Spring の `MessageSource` を通さず、メッセージファイルを自分で読みます。
-    starter は起動時に `spring.messages.basename` のベース名を ecuacion-lib に登録するため、
+    この starter に含まれる [Core Starter](../core-starter/overview.md) が、起動時に `spring.messages.basename` のベース名を ecuacion-lib に登録するため、
     `i18n/app-messages` のような名前のファイルも、`messages.properties` と同じ扱いで ecuacion-lib から読まれます。
     同じキーが複数のファイル（クラスパス直下の `messages.properties` を含む）にあると、エラーになります。
 

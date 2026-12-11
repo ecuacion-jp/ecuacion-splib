@@ -69,11 +69,14 @@ plugins:
           build: true
           site_name: ecuacion-splib リファレンス
           nav_translations:
+            Core Starter: Core Starter
             Validation Starter: Validation Starter
 
 # Page titles come from the H1 of each page, so they are localized automatically.
 nav:
   - Home: index.md
+  - Core Starter:
+      - core-starter/overview.md
   - Validation Starter:
       - validation-starter/overview.md
       - validation-starter/binding-result.md

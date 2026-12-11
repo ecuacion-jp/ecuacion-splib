@@ -26,7 +26,7 @@ itself. The other items in it (like the baseline of `@LessThan` or the condition
 items, so it has the item names.
 
 To show the messages of the field errors also at the top of the page, set
-`jp.ecuacion.validation.spring.add-field-error-messages-to-global-errors=true`
+`jp.ecuacion.splib.core.validation.add-field-error-messages-to-global-errors=true`
 (see [Configuration Properties](properties.md)).
 
 In Thymeleaf, the field errors are shown by `th:errors`, and the global errors by
@@ -53,7 +53,7 @@ in the same order as the items on the page.
 
 With Spring's standard validator, the order is not decided: Hibernate Validator returns the
 violations in a `Set`, and the order may change with the input values or the locale.
-To use that order, set `jp.ecuacion.validation.spring.error-order=none`.
+To use that order, set `jp.ecuacion.splib.core.validation.error-order=none`.
 
 ## Fields that failed to be bound
 
