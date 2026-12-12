@@ -365,11 +365,14 @@
 	</div>
 
 	<!--/* inline delete button */-->
+	<!--/* The value is escaped in th:with and only the resulting variable is passed to the
+			fragment expression: since Thymeleaf 3.1.7, a fragment expression whose parameters
+			contain a backslash literal such as '\' fails to parse as an expression. */-->
 	<div th:fragment="deleteButton(recordValueDisplayedOnDelete, options)" th:remove="tag"
-			th:with="confirmMessage=${#compUtil.getDeleteConfirmMessage(__${javaFormName + '.' + rootRecordName}__, itemDisplayedOnDelete) + ' ' + recordValueDisplayedOnDelete}">
+			th:with="confirmMessage=${#compUtil.getDeleteConfirmMessage(__${javaFormName + '.' + rootRecordName}__, itemDisplayedOnDelete) + ' ' + recordValueDisplayedOnDelete},
+					itemForAttr=${#strings.replace(#strings.replace(recordValueDisplayedOnDelete, '\', '\\'), ',', '\,')}">
 		<div th:replace="~{ :: submitButtonWithIds('delete', 'jp.ecuacion.splib.web.common.button.delete',
-				'classappend=btn-color-btn-danger,attr=data-item|' + ${#strings.replace(#strings.replace(recordValueDisplayedOnDelete, '\', '\\'), ',', '\,')}
-				+ ',' + ${options})}"></div>
+				'classappend=btn-color-btn-danger,attr=data-item|' + ${itemForAttr} + ',' + ${options})}"></div>
 		<script th:inline="javascript">
 		document.getElementById('delete_' + /*[[*{ids}]]*/ '').dataset.confirmMessage = /*[[${confirmMessage}]]*/ '';
 		</script>
@@ -384,11 +387,13 @@
 	<!--/* inline switch user button */-->
 	<!--/* The button id must be unique per row: the click listener is bound via getElementById(id),
 			so a shared id would bind every row's listener to the first row's button only
-			and the buttons in the other rows would do nothing. */-->
+			and the buttons in the other rows would do nothing.
+			The username is escaped in th:with for the same reason as deleteButton. */-->
 	<div th:fragment="switchUserButton(username, options)" th:remove="tag">
-		<th:block th:with="buttonId=${#ids.seq('switchUser')}">
+		<th:block th:with="buttonId=${#ids.seq('switchUser')},
+				usernameForAttr=${#strings.replace(#strings.replace(username, '\', '\\'), ',', '\,')}">
 			<div th:replace="~{ :: scriptButton(${buttonId}, 'jp.ecuacion.splib.web.switchUser.switchButton',
-					'attr=data-username|' + ${#strings.replace(#strings.replace(username, '\', '\\'), ',', '\,')} + ',' + ${options} + ',event=click|switchUser')}"></div>
+					'attr=data-username|' + ${usernameForAttr} + ',' + ${options} + ',event=click|switchUser')}"></div>
 		</th:block>
 	</div>
 
