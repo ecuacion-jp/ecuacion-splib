@@ -53,4 +53,19 @@ class SplibApiKeyRateLimiterTest {
     limiter.recordFailure("10.0.0.1");
     assertThat(limiter.isLockedOut("10.0.0.1")).isTrue();
   }
+
+  @Test
+  @DisplayName("marks the lockout warned only once per lockout")
+  void markLockoutWarned() {
+    SplibApiKeyRateLimiter limiter = new SplibApiKeyRateLimiter(2, 60, 300, 10);
+    limiter.recordFailure("10.0.0.1");
+    assertThat(limiter.markLockoutWarned("10.0.0.1")).isFalse();
+
+    limiter.recordFailure("10.0.0.1");
+    assertThat(limiter.markLockoutWarned("10.0.0.1")).isTrue();
+    assertThat(limiter.markLockoutWarned("10.0.0.1")).isFalse();
+
+    // An IP never failed is not locked out.
+    assertThat(limiter.markLockoutWarned("10.0.0.2")).isFalse();
+  }
 }

@@ -26,6 +26,7 @@ import jp.ecuacion.lib.core.util.ConstraintViolationUtil;
 import jp.ecuacion.lib.core.util.ExceptionUtil;
 import jp.ecuacion.lib.core.util.ItemUtil;
 import jp.ecuacion.lib.core.util.LogUtil;
+import jp.ecuacion.lib.core.util.PropertiesFileUtil;
 import jp.ecuacion.lib.core.violation.BusinessViolation;
 import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.lib.core.violation.Violations.MessageParameters;
@@ -126,6 +127,10 @@ public class SplibRestExceptionHandler extends ResponseEntityExceptionHandler
    *     placed ahead of this one.
    */
   public static final int ORDER = Ordered.LOWEST_PRECEDENCE - 100;
+
+  /** The message of a value which failed to be bound, used instead of Spring's message. */
+  private static final String MSG_ID_BINDING_FAILURE =
+      "jp.ecuacion.splib.core.validation.message.bindingFailure";
 
   private final DetailLogger dtlLogger = new DetailLogger(this);
 
@@ -329,12 +334,26 @@ public class SplibRestExceptionHandler extends ResponseEntityExceptionHandler
   /**
    * Adds the field errors of {@code bindingResult} to {@code errors} (with {@code prefix}
    *     prepended to the paths) and its global errors to {@code messages}.
+   *
+   * <p>The message of a value which failed to be bound (like {@code "abc"} for a
+   *     {@code LocalDate}) is replaced with a generic one, since Spring's message tells the Java
+   *     types and the conversion internals to the client. The original message is logged.</p>
    */
-  private static void addErrors(Errors bindingResult, String prefix,
+  private void addErrors(Errors bindingResult, String prefix,
       List<@NonNull String> messages, List<@NonNull FieldErrorItem> errors) {
     for (FieldError error : bindingResult.getFieldErrors()) {
-      errors.add(new FieldErrorItem(prefix + error.getField(),
-          Objects.toString(error.getDefaultMessage())));
+      String message;
+      if (error.isBindingFailure()) {
+        dtlLogger.warn("Failed to bind " + prefix + error.getField() + ": "
+            + error.getDefaultMessage());
+        message = PropertiesFileUtil.getMessage(LocaleContextHolder.getLocale(),
+            MSG_ID_BINDING_FAILURE);
+
+      } else {
+        message = Objects.toString(error.getDefaultMessage());
+      }
+
+      errors.add(new FieldErrorItem(prefix + error.getField(), message));
     }
     for (ObjectError error : bindingResult.getGlobalErrors()) {
       messages.add(Objects.toString(error.getDefaultMessage()));
