@@ -59,6 +59,12 @@ public class AuditLogSecurityEventListener {
   private final AuditLogger auditLogger;
 
   /**
+   * The maximum length of the username of a failed login recorded, so that a very long one sent
+   *     by an attacker does not fill the audit log.
+   */
+  public static final int MAX_FAILED_USERNAME_LENGTH = 100;
+
+  /**
    * Constructs a new instance with {@code auditLogger}.
    *
    * @param auditLogger the logger records are passed to
@@ -79,14 +85,24 @@ public class AuditLogSecurityEventListener {
   }
 
   /**
-   * Records a failed login with the username as typed.
+   * Records a failed login with the username as typed, cut to
+   *     {@value #MAX_FAILED_USERNAME_LENGTH} characters.
+   *
+   * <p>The username is recorded as typed to tell who tried. So when a password is typed in the
+   *     username field by mistake, the password is recorded. Restrict who can read the audit
+   *     log.</p>
    *
    * @param event the event
    */
   @EventListener
   public void onAuthenticationFailure(AbstractAuthenticationFailureEvent event) {
+    String username = event.getAuthentication().getName();
+    if (username.length() > MAX_FAILED_USERNAME_LENGTH) {
+      username = username.substring(0, MAX_FAILED_USERNAME_LENGTH) + "...";
+    }
+
     auditLogger.record(AuditLogEventType.LOGIN, AuditLogResult.FAILURE,
-        currentRequest(), event.getAuthentication().getName(), null, null, null,
+        currentRequest(), username, null, null, null,
         event.getException().getClass().getName());
   }
 
