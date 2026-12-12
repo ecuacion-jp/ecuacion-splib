@@ -283,8 +283,9 @@
 		<th:block th:if="false"><div th:fragment="fragmentInputTextArea" th:remove="tag">
 			<textarea th:id="${inputId}" th:name="${inputName}" th:text="${inputValue}"
 				th:maxlength="*{getStringLength('__${itemPropertyPath}__')}" 
-				class="text-dark"
-				th:classappend="${(isReadOnly) ? 'form-control-plaintext' : 'form-control ' + ((isRowTemplate != true and #fields.hasErrors('__${itemPropertyPath}__')) ? 'is-invalid' : '')}"
+				class="form-control text-dark"
+				th:classappend="${isReadOnly ? 'input-read-only' : ''}
+						+ ' ' + ${(isRowTemplate != true and #fields.hasErrors('__${itemPropertyPath}__')) ? 'is-invalid' : ''}"
 				th:readonly="${isReadOnly}" rows="3">
 			</textarea>
 		</div></th:block>
