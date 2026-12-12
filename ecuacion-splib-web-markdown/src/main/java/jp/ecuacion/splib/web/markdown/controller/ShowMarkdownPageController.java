@@ -68,10 +68,15 @@ public class ShowMarkdownPageController {
     if (!MarkdownPageService.ID_PATTERN.matcher(id).matches()) {
       // The raw id is attacker-controlled and is both shown on the redirected-to page (escaped
       // by Thymeleaf's [[...]] there, so HTML injection isn't a concern) and logged (sanitized
-      // automatically by AbstractLogger when SplibExceptionHandler logs it). Only the length is
-      // capped here, to keep an unusually long id from bloating the displayed page.
-      String idForMessage =
-          id.length() > 100 ? id.substring(0, 100) + "..." : id;
+      // automatically by AbstractLogger when SplibExceptionHandler logs it).
+      // Control characters are replaced for the display: the page shows a message after "\n\n"
+      // as sub-messages, one per line, so a link with an id like "x%0A%0A<any text>" could show
+      // any text as if it were a genuine message. The length is capped to keep an unusually long
+      // id from bloating the displayed page.
+      String idForMessage = id.replaceAll("\\p{Cntrl}", "_");
+      if (idForMessage.length() > 100) {
+        idForMessage = idForMessage.substring(0, 100) + "...";
+      }
       throw new RedirectToHomePageException(Level.INFO, "MARKDOWN_PAGE_NOT_FOUND_MSG",
           new String[] {idForMessage});
     }
