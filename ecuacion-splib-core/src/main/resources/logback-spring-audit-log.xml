@@ -34,6 +34,15 @@
 		root logger goes (e.g. the console in local environments), if the root level is INFO or
 		finer. AuditLogWriter warns at startup when audit-logger is not enabled at INFO.
 	 -->
+
+	<!--
+		The limit of the archived audit log files (see logback-spring-appenders.xml for
+		log-max-history). Keep the archives elsewhere before they are deleted, if they are required
+		for longer.
+	 -->
+	<springProperty scope="context" name="audit-log-total-size-cap"
+		source="jp.ecuacion.splib.core.log.audit.total-size-cap" defaultValue="5GB" />
+
 	<appender name="audit-appender" class="ch.qos.logback.core.rolling.RollingFileAppender">
 		<!-- File name -->
 		<file>${logfile-path}-audit.log</file>
@@ -41,6 +50,8 @@
 			<!-- File naming pattern for rotation -->
 			<fileNamePattern>${archivefile-path}-audit-%d{yyyy-MM-dd}.%i.log.zip</fileNamePattern>
 			<maxFileSize>10MB</maxFileSize>
+			<maxHistory>${log-max-history}</maxHistory>
+			<totalSizeCap>${audit-log-total-size-cap}</totalSizeCap>
 		</rollingPolicy>
 
 		<encoder>

@@ -116,6 +116,17 @@ class AuditLogSecurityEventListenerTest {
     }
 
     @Test
+    @DisplayName("failed login: a long username is cut")
+    void failureWithLongUsername() {
+      listener.onAuthenticationFailure(new AuthenticationFailureBadCredentialsEvent(
+          UsernamePasswordAuthenticationToken.unauthenticated("a".repeat(500), "typed-password"),
+          new BadCredentialsException("Bad credentials")));
+
+      assertThat(onlyRecord().actor()).isEqualTo("a".repeat(
+          AuditLogSecurityEventListener.MAX_FAILED_USERNAME_LENGTH) + "...");
+    }
+
+    @Test
     @DisplayName("logout: LOGOUT / SUCCESS with the user")
     void logout() {
       listener.onLogoutSuccess(new LogoutSuccessEvent(user("user1")));
