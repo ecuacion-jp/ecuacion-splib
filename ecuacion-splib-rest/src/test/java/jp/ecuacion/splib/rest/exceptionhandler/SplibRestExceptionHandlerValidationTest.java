@@ -15,8 +15,11 @@
  */
 package jp.ecuacion.splib.rest.exceptionhandler;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -35,6 +38,7 @@ import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -84,6 +88,11 @@ class SplibRestExceptionHandlerValidationTest {
 
     @PostMapping("/api/orders")
     String order(@Valid @RequestBody OrderRequest request) {
+      return "ok";
+    }
+
+    @PostMapping("/api/orders-form")
+    String orderForm(@Valid @ModelAttribute OrderRequest request) {
       return "ok";
     }
 
@@ -144,6 +153,18 @@ class SplibRestExceptionHandlerValidationTest {
         .content("{\"code\": \"\", \"quantity\": 0}")).andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.errors.length()").value(2))
         .andExpect(jsonPath("$.messages.length()").value(2));
+  }
+
+  @Test
+  @DisplayName("@Valid @ModelAttribute with a value which cannot be converted: "
+      + "a generic message, not Spring's one telling the Java types")
+  void bindingFailure() throws Exception {
+    mockMvc(false).perform(post("/api/orders-form").param("code", "A").param("quantity", "abc"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors.length()").value(1))
+        .andExpect(jsonPath("$.errors[0].field").value("quantity"))
+        .andExpect(jsonPath("$.errors[0].message").value("The value is not in a valid format."))
+        .andExpect(content().string(not(containsString("java."))));
   }
 
   @Test

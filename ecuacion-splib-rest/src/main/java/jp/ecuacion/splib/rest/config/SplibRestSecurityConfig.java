@@ -169,11 +169,12 @@ public abstract class SplibRestSecurityConfig {
     filter.setAuditLogger(auditLogger.getIfAvailable());
     http.addFilterBefore(filter, UsernamePasswordAuthenticationFilter.class);
 
-    // The filter above already rejects (401) any request that fails API-key authentication, so
-    // authorization here only needs to admit requests that got past it.
+    // The filter above already rejects (401) any request that fails API-key authentication.
+    // The authority is required here as well, so that a request is still rejected if a path
+    // skipping the filter is ever added.
     http.authorizeHttpRequests(requests -> requests
         .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/api/key/**"))
-        .permitAll());
+        .hasAuthority(SplibApiKeyAuthenticationFilter.API_KEY_AUTHORITY));
 
     return http.build();
   }
@@ -215,12 +216,12 @@ public abstract class SplibRestSecurityConfig {
     filter.setAuditLogger(auditLogger.getIfAvailable());
     http.addFilterBefore(filter, UsernamePasswordAuthenticationFilter.class);
 
-    // The filter above already rejects (401) any request that fails API-key authentication, so
-    // authorization here only needs to admit requests that got past it.
+    // The filter above already rejects (401) any request that fails API-key authentication.
+    // The authority is required here as well, as in filterChainForApiKey.
     http.authorizeHttpRequests(requests -> requests
         .requestMatchers(
             PathPatternRequestMatcher.withDefaults().matcher("/api/ecuacion-splib/key/**"))
-        .permitAll());
+        .hasAuthority(SplibBuiltinApiKeyAuthenticationFilter.API_KEY_AUTHORITY));
 
     return http.build();
   }
