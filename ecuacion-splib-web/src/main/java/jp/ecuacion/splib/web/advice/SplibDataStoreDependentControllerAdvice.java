@@ -48,6 +48,12 @@ public abstract class SplibDataStoreDependentControllerAdvice {
 
   /**
    * Sets account info into a {@code Model}.
+   *
+   * <p>A user with an authority starting with {@code ROLE_ADMIN} is treated as an admin
+   *     ({@link #executeForAdmin(UserDetails)}), and the others as general users. So name every
+   *     admin role so that it starts with {@code ADMIN}: an admin role named otherwise is treated
+   *     as a general user's, and the admin's data restrictions (like the AdminScope filter) are
+   *     not applied to it.</p>
    * 
    * @param model model
    * @param loginUser UserDetails
