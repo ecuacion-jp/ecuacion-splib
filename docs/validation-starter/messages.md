@@ -56,7 +56,7 @@ ecuacion-lib reference for the details.
 The messages are built in the locale of the request (`LocaleContextHolder`), decided by Spring's
 `LocaleResolver` (by default, the `Accept-Language` header). Nothing needs to be configured.
 
-The messages of ecuacion-lib-validation are bundled for 36 languages, so translating the item
+The messages of ecuacion-lib-validation are bundled for 37 languages, so translating the item
 names is all you need:
 
 ```properties
