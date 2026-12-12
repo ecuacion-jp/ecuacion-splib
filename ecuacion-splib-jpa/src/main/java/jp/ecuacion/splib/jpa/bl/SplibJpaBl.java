@@ -90,8 +90,9 @@ public abstract class SplibJpaBl<E extends SplibEntity, I, V> extends SplibCoreB
     Optional<E> optional = getRepositoryForOptimisticLocking().findById(id);
 
     // Another user may have deleted the record, setting the soft-delete flag
-    // so it cannot be found. To account for this, treat a missing record by ID
-    // as an exclusive control error.
+    // so it cannot be found (SplibRepository.findById is restricted by Hibernate filters,
+    // so a record of another group cannot be found either). To account for this,
+    // treat a missing record by ID as an exclusive control error.
     if (optional.isEmpty()) {
       String msg = "jp.ecuacion.splib.web.common.message.sameRecordAlreadyDeleted";
       throw new ViolationException(new Violations().add(new BusinessViolation(msg)));
