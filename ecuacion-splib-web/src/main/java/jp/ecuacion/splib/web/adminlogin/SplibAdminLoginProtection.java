@@ -35,6 +35,7 @@ import jp.ecuacion.lib.core.logging.DetailLogger;
 import jp.ecuacion.lib.core.util.PropertiesFileUtil;
 import jp.ecuacion.splib.core.util.SplibAttemptLimiter;
 import jp.ecuacion.splib.core.util.SplibMailUtil;
+import jp.ecuacion.splib.web.login.SplibPasswordFailureLimit;
 import jp.ecuacion.splib.webmvc.util.SwitchUserUtil;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -43,7 +44,6 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.LockedException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.authorization.AuthorizationManagerFactories;
 import org.springframework.security.authorization.DefaultAuthorizationManagerFactory;
 import org.springframework.security.core.Authentication;
@@ -90,7 +90,11 @@ import org.springframework.security.web.context.SecurityContextRepository;
  *     ({@code jp.ecuacion.splib.web.admin-login.attempt-limit.enabled}): a login ID with too many
  *     wrong passwords ({@code password-failure}) is rejected without checking the password. The
  *     page is the same as other login failures. The count is removed when the login succeeds, or
- *     by {@link #resetPasswordFailures(String)}.</li>
+ *     by {@link #resetPasswordFailures(String)}. When a {@link SplibAdminAccountProvider} bean
+ *     exists, only the wrong passwords of the login IDs it finds are counted (see
+ *     {@link SplibPasswordFailureLimit}). Without it, every login ID is counted, so failing with
+ *     many random login IDs (10,000 in the window) makes every admin unable to log in until the
+ *     window passes.</li>
  * </ul>
  *
  * <p>The numbers of attempts and the windows are set by
@@ -199,7 +203,7 @@ public class SplibAdminLoginProtection {
   private final @Nullable SplibAdminAccountProvider accountProvider;
   private final @Nullable SplibMailUtil mailUtil;
   private final String defaultSuccessUrl;
-  private final SplibAttemptLimiter passwordFailureLimiter;
+  private final SplibPasswordFailureLimit passwordFailureLimit;
   private final SplibAttemptLimiter codeResendLimiter;
   private final SplibAttemptLimiter codeFailureLimiter;
   private final Clock clock;
@@ -248,19 +252,17 @@ public class SplibAdminLoginProtection {
     this.mailUtil = mailUtil;
     this.defaultSuccessUrl = defaultSuccessUrl;
     this.clock = clock;
-    this.passwordFailureLimiter = limiter(environment, "password-failure", 10, 15, clock);
+    this.passwordFailureLimit = new SplibPasswordFailureLimit(
+        limiter(environment, "password-failure", 10, 15, clock),
+        accountProvider == null ? null : loginId -> accountProvider.find(loginId) != null);
     this.codeResendLimiter = limiter(environment, "code-resend", 5, 60, clock);
     this.codeFailureLimiter = limiter(environment, "code-failure", 10, 60, clock);
   }
 
   private static SplibAttemptLimiter limiter(Environment environment, String name,
       int defaultMaxAttempts, int defaultWindowMinutes, Clock clock) {
-    int maxAttempts = environment.getProperty(PROPERTY_PREFIX + name + ".max-attempts",
-        Integer.class, defaultMaxAttempts);
-    int windowMinutes = environment.getProperty(PROPERTY_PREFIX + name + ".window-minutes",
-        Integer.class, defaultWindowMinutes);
-    return new SplibAttemptLimiter(maxAttempts, Duration.ofMinutes(windowMinutes),
-        SplibAttemptLimiter.DEFAULT_MAX_KEYS, clock);
+    return SplibPasswordFailureLimit.limiter(environment, PROPERTY_PREFIX, name,
+        defaultMaxAttempts, defaultWindowMinutes, clock);
   }
 
   /**
@@ -346,7 +348,7 @@ public class SplibAdminLoginProtection {
    * @param loginId the login ID
    */
   public void resetPasswordFailures(String loginId) {
-    passwordFailureLimiter.reset(loginId);
+    passwordFailureLimit.reset(loginId);
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -371,7 +373,7 @@ public class SplibAdminLoginProtection {
     return (request, response, authentication) -> {
       String loginId = authentication.getName();
       if (attemptLimitEnabled) {
-        passwordFailureLimiter.reset(loginId);
+        passwordFailureLimit.reset(loginId);
       }
 
       HttpSession session = request.getSession();
@@ -430,7 +432,7 @@ public class SplibAdminLoginProtection {
       if (attemptLimitEnabled && exception instanceof BadCredentialsException
           && username != null) {
         // UsernamePasswordAuthenticationFilter trims the username too
-        passwordFailureLimiter.record(username.trim());
+        passwordFailureLimit.recordFailure(username.trim());
       }
 
       defaultHandler.onAuthenticationFailure(request, response, exception);
@@ -450,21 +452,7 @@ public class SplibAdminLoginProtection {
    * @return the provider
    */
   public AuthenticationProvider createAttemptLimitAuthenticationProvider() {
-    return new AuthenticationProvider() {
-      @Override
-      public @Nullable Authentication authenticate(Authentication authentication) {
-        if (passwordFailureLimiter.isExceeded(authentication.getName())) {
-          throw new LockedException("Too many wrong passwords.");
-        }
-
-        return null;
-      }
-
-      @Override
-      public boolean supports(Class<?> authentication) {
-        return UsernamePasswordAuthenticationToken.class.isAssignableFrom(authentication);
-      }
-    };
+    return passwordFailureLimit.createAuthenticationProvider();
   }
 
   /**

@@ -369,6 +369,37 @@ class SplibAdminLoginProtectionTest {
     }
 
     @Test
+    @DisplayName("the wrong passwords of a login ID not found by SplibAdminAccountProvider "
+        + "are not counted, so random login IDs cannot fill the limiter")
+    void notFoundNotCounted() throws Exception {
+      AuthenticationFailureHandler handler =
+          protection.createLoginFailureHandler("/public/adminLogin/page?error");
+      for (int i = 0; i < 20; i++) {
+        fail(handler, "nobody@example.com");
+      }
+
+      protection.createAttemptLimitAuthenticationProvider().authenticate(
+          UsernamePasswordAuthenticationToken.unauthenticated("nobody@example.com", "password"));
+    }
+
+    @Test
+    @DisplayName("without SplibAdminAccountProvider, every login ID is counted")
+    void withoutAccountProvider() throws Exception {
+      protection = new SplibAdminLoginProtection(new MockEnvironment()
+          .withProperty(PROPERTY_ATTEMPT_LIMIT_ENABLED, "true"), null, null, "/admin/home/page",
+          clock);
+      AuthenticationFailureHandler handler =
+          protection.createLoginFailureHandler("/public/adminLogin/page?error");
+      for (int i = 0; i < 10; i++) {
+        fail(handler, "nobody@example.com");
+      }
+
+      assertThatThrownBy(() -> protection.createAttemptLimitAuthenticationProvider().authenticate(
+          UsernamePasswordAuthenticationToken.unauthenticated("nobody@example.com", "password")))
+          .isInstanceOf(LockedException.class);
+    }
+
+    @Test
     @DisplayName("without the attempt limit, wrong passwords are not counted")
     void disabled() throws Exception {
       protection = create(false, false, false);

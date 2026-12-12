@@ -83,10 +83,16 @@ public abstract class SplibWebSecurityConfigForAdmin {
   /**
    * Returns the role list of {@code AuthorizationBean}.
    * 
-   * <p>There's a reserved role: {@code ACCOUNT_FULL_ACCESS}. 
-   *     This offers full access to /account/** 
+   * <p>There's a reserved role: {@code ADMIN_FULL_ACCESS}.
+   *     This offers full access to /admin/**
    *     so it's easily used for admin user or power user.</p>
-   *     
+   *
+   * <p>Don't give the roles of admins access to pages outside {@code /admin/**} through
+   *     {@code SplibWebSecurityConfig#getRoleInfo()} (like {@code ACCOUNT_FULL_ACCESS}).
+   *     The protection of the admin login (the login code and the session check) applies to
+   *     {@code /admin/**} only, so an admin waiting for the login code could use those pages
+   *     without entering it.</p>
+   *
    * @return the role list of AuthorizationBean
    */
   protected abstract List<AuthorizationBean> getRoleInfo();

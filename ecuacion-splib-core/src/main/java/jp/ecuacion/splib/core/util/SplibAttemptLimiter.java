@@ -50,7 +50,10 @@ import org.jspecify.annotations.Nullable;
  *     still full (many keys are being tried in a short time, which means an attack), a key not
  *     kept yet is treated as exceeded and is not recorded. It does not remove a key still
  *     counted, because otherwise trying many other keys would reset the count of the key under
- *     attack.</p>
+ *     attack. So when the keys come from the request (like login IDs), record only the keys which
+ *     exist (like the login IDs of existing accounts) if possible. Otherwise trying many random
+ *     keys would fill it, and every key not kept yet, including the ones of the legitimate users,
+ *     would be treated as exceeded until the window passes.</p>
  *
  * <p>While a key has reached the limit, {@link #record(String)} does not count it, so that
  *     continuing to try does not put off the end of the limit.</p>
