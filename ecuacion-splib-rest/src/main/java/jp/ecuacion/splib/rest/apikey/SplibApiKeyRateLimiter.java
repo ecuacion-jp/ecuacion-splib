@@ -18,6 +18,7 @@ package jp.ecuacion.splib.rest.apikey;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import jp.ecuacion.lib.core.logging.DetailLogger;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.env.Environment;
 
@@ -39,8 +40,18 @@ import org.springframework.core.env.Environment;
  *     parsing {@code X-Forwarded-For} here (a header any direct caller can also set, so trusting
  *     it blindly would let an attacker spoof a fresh IP on every request and bypass this
  *     entirely), deployments behind a trusted reverse proxy should enable Spring Boot's own
- *     {@code server.forward-headers-strategy=native} (or {@code framework}) instead, so {@code
- *     getRemoteAddr()} itself already reflects the real client IP by the time it reaches here.</p>
+ *     {@code server.forward-headers-strategy=native} instead, so {@code getRemoteAddr()} itself
+ *     already reflects the real client IP by the time it reaches here. {@code native} (Tomcat's
+ *     {@code RemoteIpValve}) trusts the header only from the internal proxies and takes the
+ *     address from the right. Don't use {@code framework} ({@code ForwardedHeaderFilter}): it
+ *     takes the left-most address of the header from any caller, which the client can choose
+ *     when the proxy appends to the header.</p>
+ *
+ * <p>At most {@link #DEFAULT_MAX_IPS} IPs are kept. When it's full even after removing the stale
+ *     ones (many IPs are failing in a short time, which means an attack), the failures of an IP
+ *     not kept yet are not counted, and a warning is logged. Rejecting such IPs instead would
+ *     lock out every new legitimate client during the attack, while API keys are long enough
+ *     not to be guessed even without this limit.</p>
  */
 final class SplibApiKeyRateLimiter {
 
@@ -51,17 +62,27 @@ final class SplibApiKeyRateLimiter {
   /** Sweep the map for stale entries every this many recorded failures, to bound its size. */
   private static final long SWEEP_INTERVAL = 1000;
 
+  /** The maximum number of IPs kept by default. */
+  static final int DEFAULT_MAX_IPS = 10000;
+
+  private final DetailLogger detailLog = new DetailLogger(this);
+
   private final int maxFailures;
   private final long windowMillis;
   private final long lockoutMillis;
+  private final int maxIps;
 
   private final ConcurrentHashMap<String, FailureRecord> recordsByIp = new ConcurrentHashMap<>();
   private final AtomicLong failureCallCount = new AtomicLong();
 
-  private SplibApiKeyRateLimiter(int maxFailures, long windowSeconds, long lockoutSeconds) {
+  /** The time when the warning that the IPs kept are full was logged last. */
+  private final AtomicLong lastFullWarningMillis = new AtomicLong();
+
+  SplibApiKeyRateLimiter(int maxFailures, long windowSeconds, long lockoutSeconds, int maxIps) {
     this.maxFailures = maxFailures;
     this.windowMillis = TimeUnit.SECONDS.toMillis(windowSeconds);
     this.lockoutMillis = TimeUnit.SECONDS.toMillis(lockoutSeconds);
+    this.maxIps = maxIps;
   }
 
   /**
@@ -104,7 +125,8 @@ final class SplibApiKeyRateLimiter {
           + "be a positive number of seconds, but was " + lockoutSeconds + ".");
     }
 
-    return new SplibApiKeyRateLimiter(maxFailures, windowSeconds, lockoutSeconds);
+    return new SplibApiKeyRateLimiter(maxFailures, windowSeconds, lockoutSeconds,
+        DEFAULT_MAX_IPS);
   }
 
   /**
@@ -122,6 +144,17 @@ final class SplibApiKeyRateLimiter {
    */
   void recordFailure(String ip) {
     long now = System.currentTimeMillis();
+
+    // Bounds the number of IPs kept. The check and the compute below are not atomic,
+    // so the number can exceed the maximum slightly under concurrent requests.
+    if (!recordsByIp.containsKey(ip) && recordsByIp.size() >= maxIps) {
+      sweepStaleEntries(now);
+      if (recordsByIp.size() >= maxIps) {
+        warnFull(now);
+        return;
+      }
+    }
+
     recordsByIp.compute(ip, (key, existing) -> {
       if (existing == null || now - existing.windowStartMillis > windowMillis) {
         long lockedUntilMillis = 1 >= maxFailures ? now + lockoutMillis : 0;
@@ -139,6 +172,15 @@ final class SplibApiKeyRateLimiter {
     // growth and drives the sweep that bounds it.
     if (failureCallCount.incrementAndGet() % SWEEP_INTERVAL == 0) {
       sweepStaleEntries(now);
+    }
+  }
+
+  /** Logs that the IPs kept are full, at most once per the window. */
+  private void warnFull(long now) {
+    long last = lastFullWarningMillis.get();
+    if (now - last >= windowMillis && lastFullWarningMillis.compareAndSet(last, now)) {
+      detailLog.warn("The IPs kept by the rate limit of API keys are full (" + maxIps
+          + "), so the failures of new IPs are not counted. Many IPs may be failing.");
     }
   }
 
