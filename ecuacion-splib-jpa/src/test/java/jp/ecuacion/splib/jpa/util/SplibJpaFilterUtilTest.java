@@ -181,4 +181,32 @@ class SplibJpaFilterUtilTest {
       verify(session, never()).disableFilter(anyString());
     }
   }
+
+  @Nested
+  @DisplayName("saveFilters() / restoreFilters()")
+  class SaveAndRestore {
+
+    @Test
+    @DisplayName("restores the filters enabled before, with their parameters, "
+        + "and leaves the others disabled")
+    void restores() {
+      Filter group = mock(Filter.class);
+      when(group.getParameterValue("accGeneralId")).thenReturn(7L);
+      when(session.getEnabledFilter("groupFilter")).thenReturn(group);
+      Filter restoredGroup = mock(Filter.class);
+      when(session.enableFilter("groupFilter")).thenReturn(restoredGroup);
+
+      SplibJpaFilterUtil util = create(true, "accGeneralId", Map.of("groupFilterAcc", "id"));
+      SplibJpaFilterUtil.FilterState state = util.saveFilters();
+      util.restoreFilters(state);
+
+      verify(session).disableFilter("softDeleteFilter");
+      verify(session).disableFilter("groupFilter");
+      verify(session).disableFilter("groupFilterAcc");
+      verify(restoredGroup).setParameter("accGeneralId", 7L);
+      // Not enabled before: stays disabled.
+      verify(session, never()).enableFilter("softDeleteFilter");
+      verify(session, never()).enableFilter("groupFilterAcc");
+    }
+  }
 }

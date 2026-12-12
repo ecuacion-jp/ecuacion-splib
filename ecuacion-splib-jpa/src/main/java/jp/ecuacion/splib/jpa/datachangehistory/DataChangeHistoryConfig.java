@@ -33,6 +33,9 @@ import org.springframework.context.annotation.Configuration;
  * <p>Envers can be turned off with Hibernate's own
  *     {@code spring.jpa.properties.hibernate.integration.envers.enabled=false}. Then
  *     {@link DataChangeRevision} is not scanned either, so that no {@code revinfo} is made.</p>
+ *
+ * <p>Every value of a column of an {@code @Audited} entity stays in its history table. Put
+ *     {@code @NotAudited} on the columns holding secrets, like a password hash or a token.</p>
  */
 // Named explicitly, so that an application's own class of the same name does not clash.
 @Configuration(value = "splibDataChangeHistoryConfig", proxyBeanMethods = false)
