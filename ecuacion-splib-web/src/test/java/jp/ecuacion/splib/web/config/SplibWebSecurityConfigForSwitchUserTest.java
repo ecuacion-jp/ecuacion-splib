@@ -33,10 +33,15 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.AccountStatusException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsChecker;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
@@ -224,6 +229,61 @@ class SplibWebSecurityConfigForSwitchUserTest {
       }
     }
   }
+  @Nested
+  @DisplayName("the users to switch to")
+  class Target {
+
+    @AfterEach
+    void tearDown() {
+      SecurityContextHolder.clearContext();
+    }
+
+    private UserDetailsChecker checker(SplibWebSecurityConfigForSwitchUser config) {
+      return (UserDetailsChecker) Objects.requireNonNull(
+          ReflectionTestUtils.getField(config.switchUserFilter(), "userDetailsChecker"));
+    }
+
+    private UserDetails user(String role, boolean enabled) {
+      return User.withUsername("target").password("").roles(role).disabled(!enabled).build();
+    }
+
+    @Test
+    @DisplayName("by default: allows a general user, rejects an admin")
+    void byDefault() {
+      SecurityContextHolder.getContext().setAuthentication(AUTH);
+      UserDetailsChecker checker = checker(new FixedConfig());
+
+      checker.check(user("ACC_USER", true));
+      assertThatThrownBy(() -> checker.check(user("ADMIN_FULL_ACCESS", true)))
+          .isInstanceOf(AccountStatusException.class);
+    }
+
+    @Test
+    @DisplayName("by default: rejects when not logged in")
+    void notLoggedIn() {
+      UserDetailsChecker checker = checker(new FixedConfig());
+
+      assertThatThrownBy(() -> checker.check(user("ACC_USER", true)))
+          .isInstanceOf(AccountStatusException.class);
+    }
+
+    @Test
+    @DisplayName("overridden: follows canSwitchTo, and still checks the account status")
+    void overridden() {
+      SecurityContextHolder.getContext().setAuthentication(AUTH);
+      UserDetailsChecker checker = checker(new FixedConfig() {
+        @Override
+        protected boolean canSwitchTo(@Nullable Authentication admin, UserDetails target) {
+          return true;
+        }
+      });
+
+      checker.check(user("ADMIN_FULL_ACCESS", true));
+      assertThatThrownBy(() -> checker.check(user("ACC_USER", false)))
+          .isInstanceOf(DisabledException.class);
+    }
+  }
+
   /** Returns the interceptors registered, in the order they run. */
   @SuppressWarnings("unchecked")
   private static List<Object> interceptors(SplibWebSecurityConfigForSwitchUser config) {

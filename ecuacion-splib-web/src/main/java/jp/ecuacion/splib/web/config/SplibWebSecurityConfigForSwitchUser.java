@@ -22,10 +22,17 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import jp.ecuacion.splib.web.bean.SwitchUserStatusBean;
 import jp.ecuacion.splib.web.interceptor.SwitchUserReadOnlyInterceptor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AccountStatusException;
+import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsChecker;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
@@ -61,6 +68,14 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  *     {@code ${@splibSwitchUserStatus.readOnly}} ({@link SwitchUserStatusBean}). Use
  *     {@code SwitchUserUtil} ({@code ecuacion-splib-webmvc}) to check whether the current user
  *     is a switched user in Java.</p>
+ *
+ * <p><strong>The users to switch to.</strong> The user to switch to is found by the app's
+ *     {@code UserDetailsService}, and checked by {@link #canSwitchTo(Authentication, UserDetails)}
+ *     before switching. By default, switching to a user with a role starting with
+ *     {@code ROLE_ADMIN} is rejected, so that an admin cannot act as another (maybe more
+ *     privileged) admin. Override it to restrict the users further (for example, to the users of
+ *     the groups the admin can see), since the switching is done in a filter and the data
+ *     restrictions of the admin (like the AdminScope filter) do not apply to it.</p>
  */
 public abstract class SplibWebSecurityConfigForSwitchUser {
 
@@ -191,6 +206,34 @@ public abstract class SplibWebSecurityConfigForSwitchUser {
     // does nothing by default
   }
 
+  /**
+   * Returns whether {@code admin} can switch to {@code target}.
+   *
+   * <p>Called on every switching, after the app's {@code UserDetailsService} found
+   *     {@code target}. When it returns {@code false}, the switching fails
+   *     (the page of {@link #getSwitchingUserFailurePagePath(HttpServletRequest)} is shown).
+   *     By default it returns {@code false} when {@code target} has a role starting with
+   *     {@code ROLE_ADMIN}.</p>
+   *
+   * @param admin the authentication of the user switching, or {@code null} if not logged in
+   * @param target the user to switch to
+   * @return {@code true} if the switching is allowed
+   */
+  protected boolean canSwitchTo(@Nullable Authentication admin, UserDetails target) {
+    if (admin == null) {
+      return false;
+    }
+
+    for (GrantedAuthority authority : target.getAuthorities()) {
+      String name = authority.getAuthority();
+      if (name != null && name.startsWith("ROLE_ADMIN")) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
   UserDetailsService userDetailsService;
 
   /**
@@ -217,6 +260,16 @@ public abstract class SplibWebSecurityConfigForSwitchUser {
     filter.setExitUserMatcher(EXIT_USER_MATCHER);
     filter.setSuccessHandler(new CustomLoginSuccessHandler());
     filter.setFailureHandler(new CustomLoginFailureHandler());
+
+    // Checks the user to switch to, in addition to the default check of the account status.
+    UserDetailsChecker accountStatusChecker = new AccountStatusUserDetailsChecker();
+    filter.setUserDetailsChecker(target -> {
+      accountStatusChecker.check(target);
+      if (!canSwitchTo(SecurityContextHolder.getContext().getAuthentication(), target)) {
+        throw new SwitchUserTargetNotAllowedException(
+            "Switching to the user is not allowed: " + target.getUsername());
+      }
+    });
 
     return filter;
   }
@@ -280,6 +333,16 @@ public abstract class SplibWebSecurityConfigForSwitchUser {
         onExitingUserDone(request, response, authentication);
         redirect(request, response, path);
       }
+    }
+  }
+
+  /** Signals that {@link #canSwitchTo(Authentication, UserDetails)} rejected the user. */
+  private static final class SwitchUserTargetNotAllowedException extends AccountStatusException {
+
+    private static final long serialVersionUID = 1L;
+
+    SwitchUserTargetNotAllowedException(String message) {
+      super(message);
     }
   }
 
