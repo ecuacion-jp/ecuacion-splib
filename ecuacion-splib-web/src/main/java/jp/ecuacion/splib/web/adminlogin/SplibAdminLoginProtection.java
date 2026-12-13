@@ -77,8 +77,11 @@ import org.springframework.security.web.context.SecurityContextRepository;
  *     {@link #LOGIN_CODE_VALID_DURATION}, and cannot be used after
  *     {@link #LOGIN_CODE_MAX_FAILURES} wrong codes. The wrong codes are also counted per login ID
  *     across the codes ({@code code-failure}), since logging in again issues a new code.
- *     Resending the code is limited ({@code code-resend}). Failing to send the mail does not stop
- *     the login: it's logged, and the code can be resent.</li>
+ *     Resending the code is limited ({@code code-resend}); only the mails sent successfully are
+ *     counted. Failing to send the mail does not stop the login: it's logged, the code is
+ *     discarded (so it's {@link VerifyResult#UNUSABLE}), and the code can be resent. The failure
+ *     of the mail sent by the login is shown once on the page to enter the code (see
+ *     {@link #consumeInitialSendFailure(HttpServletRequest)}).</li>
  * <li><strong>Session check</strong>
  *     ({@code jp.ecuacion.splib.web.admin-login.session-check.enabled}): on every request to
  *     {@code /admin/**}, and while switched to another user (about the admin who started it), the
@@ -151,6 +154,8 @@ public class SplibAdminLoginProtection {
   private static final String SESSION_KEY_CODE = SESSION_KEY_PREFIX + "code";
   private static final String SESSION_KEY_CODE_EXPIRES_AT = SESSION_KEY_PREFIX + "codeExpiresAt";
   private static final String SESSION_KEY_CODE_FAILURES = SESSION_KEY_PREFIX + "codeFailures";
+  private static final String SESSION_KEY_INITIAL_SEND_FAILED =
+      SESSION_KEY_PREFIX + "initialSendFailed";
 
   private static final String MSG_MAIL_TITLE = "jp.ecuacion.splib.web.adminLoginCode.mail.title";
   private static final String MSG_MAIL_BODY = "jp.ecuacion.splib.web.adminLoginCode.mail.body";
@@ -171,7 +176,10 @@ public class SplibAdminLoginProtection {
     OK,
     /** The code is wrong. */
     WRONG,
-    /** The code has expired, has been entered wrong too many times, or has not been issued. */
+    /**
+     * The code has expired, has been entered wrong too many times, or has not been issued (or
+     *     failed to be sent).
+     */
     UNUSABLE,
     /** Wrong codes of the login ID have been entered too many times. */
     TOO_MANY_FAILURES,
@@ -403,6 +411,7 @@ public class SplibAdminLoginProtection {
 
         } catch (Exception ex) {
           detailLog.error(ex, "Failed to send the login code.");
+          session.setAttribute(SESSION_KEY_INITIAL_SEND_FAILED, true);
         }
 
         response.sendRedirect(request.getContextPath() + LOGIN_CODE_PAGE_PATH);
@@ -592,7 +601,7 @@ public class SplibAdminLoginProtection {
   }
 
   /**
-   * Sends a new login code (the previous one cannot be used anymore).
+   * Sends a new login code (the previous one cannot be used anymore, even when sending fails).
    *
    * @param request the request
    * @return the result
@@ -612,7 +621,6 @@ public class SplibAdminLoginProtection {
       return ResendResult.LIMIT_EXCEEDED;
     }
 
-    codeResendLimiter.record(loginId);
     try {
       issueLoginCode(request, state.mailAddress());
 
@@ -621,7 +629,29 @@ public class SplibAdminLoginProtection {
       return ResendResult.SEND_FAILED;
     }
 
+    // Counted only when sent, so that failures (like a network outage) do not use up the resends.
+    codeResendLimiter.record(loginId);
     return ResendResult.SENT;
+  }
+
+  /**
+   * Returns whether sending the code at the login failed, and removes the record of it.
+   *
+   * <p>Used by the page to enter the code to show the failure once. The record is also removed
+   *     when the code is issued again (by the login or by resending).</p>
+   *
+   * @param request the request
+   * @return {@code true} when sending the code at the login failed and it has not been returned
+   *     yet
+   */
+  public boolean consumeInitialSendFailure(HttpServletRequest request) {
+    HttpSession session = request.getSession(false);
+    if (session == null || session.getAttribute(SESSION_KEY_INITIAL_SEND_FAILED) == null) {
+      return false;
+    }
+
+    session.removeAttribute(SESSION_KEY_INITIAL_SEND_FAILED);
+    return true;
   }
 
   /**
@@ -717,9 +747,14 @@ public class SplibAdminLoginProtection {
         .anyMatch(a -> FactorGrantedAuthority.OTT_AUTHORITY.equals(a.getAuthority()));
   }
 
+  /**
+   * Issues a new code and sends it. When sending fails, the code is discarded and the exception
+   *     is thrown.
+   */
   private void issueLoginCode(HttpServletRequest request, String mailAddress) throws Exception {
     String code = String.format("%06d", random.nextInt(1_000_000));
     HttpSession session = request.getSession();
+    session.removeAttribute(SESSION_KEY_INITIAL_SEND_FAILED);
     session.setAttribute(SESSION_KEY_CODE, code);
     session.setAttribute(SESSION_KEY_CODE_EXPIRES_AT,
         clock.instant().plus(LOGIN_CODE_VALID_DURATION));
@@ -729,7 +764,14 @@ public class SplibAdminLoginProtection {
     String title = PropertiesFileUtil.getMessage(locale, MSG_MAIL_TITLE);
     String body = PropertiesFileUtil.getMessage(locale, MSG_MAIL_BODY, code,
         LOGIN_CODE_VALID_DURATION.toMinutes());
-    Objects.requireNonNull(mailUtil).sendTextMail(List.of(mailAddress), null, title, body);
+    try {
+      Objects.requireNonNull(mailUtil).sendTextMail(List.of(mailAddress), null, title, body);
+
+    } catch (Exception ex) {
+      // The code not sent should not be left usable.
+      clearLoginCode(session);
+      throw ex;
+    }
   }
 
   private static void clearLoginCode(HttpSession session) {

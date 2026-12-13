@@ -16,9 +16,13 @@
 package jp.ecuacion.splib.web.controller;
 
 import jakarta.validation.Valid;
+import java.util.ArrayList;
+import java.util.List;
+import jp.ecuacion.lib.core.util.PropertiesFileUtil;
 import jp.ecuacion.lib.core.violation.BusinessViolation;
 import jp.ecuacion.lib.core.violation.Violations;
 import jp.ecuacion.splib.web.adminlogin.SplibAdminLoginProtection;
+import jp.ecuacion.splib.web.constant.SplibWebConstants;
 import jp.ecuacion.splib.web.controller.AdminLoginCodeController.AdminLoginCodeForm;
 import jp.ecuacion.splib.web.form.SplibGeneralForm;
 import jp.ecuacion.splib.web.record.AdminLoginCodeRecord;
@@ -26,6 +30,7 @@ import jp.ecuacion.splib.web.service.SplibGeneral1FormDoNothingService;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Scope;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
@@ -45,6 +50,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
  *     redirects to the admin login page, and after the code is entered, to the url when the login
  *     procedure successfully ended. The template is {@code adminLoginCode.html}, which apps can
  *     replace with their own.</p>
+ *
+ * <p>Failing to send the mail is shown as a global error, not as an error of the code field,
+ *     since it's not caused by the input. The failure at the login is shown once when the page
+ *     is shown after it.</p>
  */
 @Controller
 @Scope("prototype")
@@ -56,6 +65,7 @@ public class AdminLoginCodeController extends SplibGeneral1FormController<AdminL
 
   private static final String ITEM_PROPERTY_PATH = "adminLoginCode." + AdminLoginCodeRecord.CODE;
   private static final String MSG_PREFIX = "jp.ecuacion.splib.web.adminLoginCode.message.";
+  private static final String MSG_SEND_FAILED = MSG_PREFIX + "sendFailed";
 
   private final SplibAdminLoginProtection protection;
 
@@ -77,7 +87,12 @@ public class AdminLoginCodeController extends SplibGeneral1FormController<AdminL
       return redirect;
     }
 
-    return super.page(model, form, loginUser);
+    String page = super.page(model, form, loginUser);
+    if (protection.consumeInitialSendFailure(request)) {
+      addGlobalError(model, MSG_SEND_FAILED);
+    }
+
+    return page;
   }
 
   /**
@@ -125,13 +140,18 @@ public class AdminLoginCodeController extends SplibGeneral1FormController<AdminL
     String messageKey = switch (protection.resendLoginCode(request)) {
       case SENT -> null;
       case LIMIT_EXCEEDED -> MSG_PREFIX + "resendLimitExceeded";
-      case SEND_FAILED -> MSG_PREFIX + "sendFailed";
+      case SEND_FAILED -> MSG_SEND_FAILED;
       case ACCOUNT_UNAVAILABLE -> {
         protection.logout(request, response);
         yield null;
       }
       case NOT_PENDING -> null;
     };
+
+    if (MSG_SEND_FAILED.equals(messageKey)) {
+      // Not an error of the input, so shown as a global error.
+      new Violations().add(new BusinessViolation(MSG_SEND_FAILED)).throwIfAny();
+    }
 
     throwViolationIfNotNull(messageKey);
     return nextPage();
@@ -151,6 +171,21 @@ public class AdminLoginCodeController extends SplibGeneral1FormController<AdminL
       case VERIFIED -> "redirect:" + protection.getDefaultSuccessUrl();
       case NOT_LOGGED_IN -> "redirect:" + SplibAdminLoginProtection.ADMIN_LOGIN_PAGE_PATH;
     };
+  }
+
+  /**
+   * Adds the message to the global errors in the model.
+   *
+   * <p>{@code SplibControllerAdvice} has already put the global errors in the model before the
+   *     handler is called, so the message is added to them.</p>
+   */
+  @SuppressWarnings("unchecked")
+  private static void addGlobalError(Model model, String messageKey) {
+    Object existing = model.getAttribute(SplibWebConstants.KEY_GLOBAL_ERRORS);
+    List<String> messages =
+        existing instanceof List<?> ? new ArrayList<>((List<String>) existing) : new ArrayList<>();
+    messages.add(PropertiesFileUtil.getMessage(LocaleContextHolder.getLocale(), messageKey));
+    model.addAttribute(SplibWebConstants.KEY_GLOBAL_ERRORS, messages);
   }
 
   private static void throwViolationIfNotNull(@Nullable String messageKey) {
