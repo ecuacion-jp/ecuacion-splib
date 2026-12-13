@@ -318,7 +318,8 @@
 				<div class="faceicon" th:if="${!isMyMessage}" th:classappend="${continuesFromPrevious ? 'invisible' : ''}">
 					<img th:src="@{/images/speech-balloon-account-icon.png}" alt="" />
 				</div>
-				<div>
+				<!--/* Fit the balloon to the message, so it is not stretched to the width of the name or the timestamp. */-->
+				<div class="d-flex flex-column" th:classappend="${isMyMessage ? 'align-items-end' : 'align-items-start'}">
 					<div class="name" th:if="${!isMyMessage and !continuesFromPrevious}" th:text="${name}"></div>
 					<div th:classappend="${'says' + (isSelectable ? '-selectable' : '')}" th:text="${messageString}"></div>
 					<div class="name mt-1" th:if="${!continuesToNext and !#strings.isEmpty(timestamp)}"
