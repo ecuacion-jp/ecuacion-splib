@@ -110,6 +110,17 @@ public class SplibAttemptLimiter {
   }
 
   /**
+   * Returns the duration in which the attempts are counted.
+   *
+   * <p>A key which has reached the limit can be used again within this duration at most.</p>
+   *
+   * @return the duration
+   */
+  public Duration getWindow() {
+    return window;
+  }
+
+  /**
    * Returns whether {@code key} has reached the limit.
    *
    * @param key the key, like a login ID

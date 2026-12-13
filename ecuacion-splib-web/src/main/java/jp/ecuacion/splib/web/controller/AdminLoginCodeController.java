@@ -66,6 +66,8 @@ public class AdminLoginCodeController extends SplibGeneral1FormController<AdminL
   private static final String ITEM_PROPERTY_PATH = "adminLoginCode." + AdminLoginCodeRecord.CODE;
   private static final String MSG_PREFIX = "jp.ecuacion.splib.web.adminLoginCode.message.";
   private static final String MSG_SEND_FAILED = MSG_PREFIX + "sendFailed";
+  private static final String MSG_TOO_MANY_FAILURES = MSG_PREFIX + "tooManyFailures";
+  private static final String MSG_RESEND_LIMIT_EXCEEDED = MSG_PREFIX + "resendLimitExceeded";
 
   private final SplibAdminLoginProtection protection;
 
@@ -113,13 +115,17 @@ public class AdminLoginCodeController extends SplibGeneral1FormController<AdminL
       case OK -> null;
       case WRONG -> MSG_PREFIX + "wrong";
       case UNUSABLE -> MSG_PREFIX + "unusable";
-      case TOO_MANY_FAILURES -> MSG_PREFIX + "tooManyFailures";
+      case TOO_MANY_FAILURES -> MSG_TOO_MANY_FAILURES;
       case ACCOUNT_UNAVAILABLE -> {
         protection.logout(request, response);
         yield null;
       }
       case NOT_PENDING -> null;
     };
+
+    if (MSG_TOO_MANY_FAILURES.equals(messageKey)) {
+      throwViolationIfNotNull(messageKey, protection.getCodeFailureWindow().toMinutes());
+    }
 
     throwViolationIfNotNull(messageKey);
     return nextPage();
@@ -139,7 +145,7 @@ public class AdminLoginCodeController extends SplibGeneral1FormController<AdminL
     prepare(model, loginUser, form);
     String messageKey = switch (protection.resendLoginCode(request)) {
       case SENT -> null;
-      case LIMIT_EXCEEDED -> MSG_PREFIX + "resendLimitExceeded";
+      case LIMIT_EXCEEDED -> MSG_RESEND_LIMIT_EXCEEDED;
       case SEND_FAILED -> MSG_SEND_FAILED;
       case ACCOUNT_UNAVAILABLE -> {
         protection.logout(request, response);
@@ -151,6 +157,10 @@ public class AdminLoginCodeController extends SplibGeneral1FormController<AdminL
     if (MSG_SEND_FAILED.equals(messageKey)) {
       // Not an error of the input, so shown as a global error.
       new Violations().add(new BusinessViolation(MSG_SEND_FAILED)).throwIfAny();
+    }
+
+    if (MSG_RESEND_LIMIT_EXCEEDED.equals(messageKey)) {
+      throwViolationIfNotNull(messageKey, protection.getCodeResendWindow().toMinutes());
     }
 
     throwViolationIfNotNull(messageKey);
@@ -188,10 +198,11 @@ public class AdminLoginCodeController extends SplibGeneral1FormController<AdminL
     model.addAttribute(SplibWebConstants.KEY_GLOBAL_ERRORS, messages);
   }
 
-  private static void throwViolationIfNotNull(@Nullable String messageKey) {
+  private static void throwViolationIfNotNull(@Nullable String messageKey,
+      Object... messageArgs) {
     if (messageKey != null) {
-      new Violations().add(new BusinessViolation(new String[] {ITEM_PROPERTY_PATH}, messageKey))
-          .throwIfAny();
+      new Violations().add(new BusinessViolation(new String[] {ITEM_PROPERTY_PATH}, messageKey,
+          messageArgs)).throwIfAny();
     }
   }
 

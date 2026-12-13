@@ -318,6 +318,26 @@ public class SplibAdminLoginProtection {
     return defaultSuccessUrl;
   }
 
+  /**
+   * Returns the duration in which wrong login codes are counted, which is also the longest time
+   *     the login ID cannot use login codes after too many wrong ones.
+   *
+   * @return the duration
+   */
+  public Duration getCodeFailureWindow() {
+    return codeFailureLimiter.getWindow();
+  }
+
+  /**
+   * Returns the duration in which resending of login codes is counted, which is also the longest
+   *     time the login ID cannot resend login codes after too many resendings.
+   *
+   * @return the duration
+   */
+  public Duration getCodeResendWindow() {
+    return codeResendLimiter.getWindow();
+  }
+
   // ---------------------------------------------------------------------------------------------
   // called by apps
   // ---------------------------------------------------------------------------------------------
