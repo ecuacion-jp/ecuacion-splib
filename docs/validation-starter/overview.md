@@ -25,7 +25,7 @@ With the starter:
   (`@LessThan`, `@NotEmptyWhen` and so on), and their errors are registered to the items
   designated by `propertyPath`, so they are shown by `th:errors` of each item.
 - The messages are built by ecuacion-lib with item names, in the locale of the request.
-  Messages of 36 languages are bundled.
+  Messages of 37 languages are bundled.
 
 ## Installation
 

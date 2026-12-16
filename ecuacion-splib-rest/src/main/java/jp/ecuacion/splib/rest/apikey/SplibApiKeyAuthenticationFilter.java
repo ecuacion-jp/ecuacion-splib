@@ -70,7 +70,7 @@ public class SplibApiKeyAuthenticationFilter extends OncePerRequestFilter {
   public static final String HEADER_API_KEY_ID = SplibApiKeyHeaders.API_KEY_ID;
 
   /** The authority granted to a request that authenticates successfully via this filter. */
-  private static final String API_KEY_AUTHORITY = "ROLE_API_KEY";
+  public static final String API_KEY_AUTHORITY = "ROLE_API_KEY";
 
   private static final String RATE_LIMIT_PROPERTY_PREFIX = "jp.ecuacion.splib.rest.api-key";
 
@@ -125,8 +125,12 @@ public class SplibApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
     String remoteAddr = request.getRemoteAddr();
     if (rateLimiter.isLockedOut(remoteAddr)) {
-      detailLog.warn("Request to " + request.getRequestURI() + " from " + remoteAddr
-          + " rejected: too many recent apiKey mismatches from this address.");
+      // Logged once per lockout, so that the rejected requests do not fill the log.
+      if (rateLimiter.markLockoutWarned(remoteAddr)) {
+        detailLog.warn("Request to " + request.getRequestURI() + " from " + remoteAddr
+            + " rejected: too many recent apiKey mismatches from this address. The following "
+            + "requests from it are rejected without this warning until the lockout ends.");
+      }
       reject(request, response, null, "locked out after too many X-Api-Key mismatches");
       return;
     }
@@ -175,8 +179,6 @@ public class SplibApiKeyAuthenticationFilter extends OncePerRequestFilter {
       reject(request, response, apiKeyId, "X-Api-Key mismatch");
       return;
     }
-
-    rateLimiter.recordSuccess(remoteAddr);
 
     List<SimpleGrantedAuthority> authorities = new ArrayList<>();
     authorities.add(new SimpleGrantedAuthority(API_KEY_AUTHORITY));

@@ -17,7 +17,9 @@ package jp.ecuacion.splib.jpa.util;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.hibernate.Filter;
@@ -188,5 +190,79 @@ public abstract class SplibJpaFilterUtil {
     disableSoftDeleteFilter();
 
     disableGroupFilter();
+  }
+
+  /**
+   * Returns the state of the filters which {@link #disableAllFilters()} disables (whether each is
+   *     enabled, and its parameter), to restore it with {@link #restoreFilters(FilterState)}.
+   *
+   * @return the state
+   */
+  public FilterState saveFilters() {
+    Session session = Objects.requireNonNull(Objects.requireNonNull(em).unwrap(Session.class));
+    List<EnabledFilter> enabledFilters = new ArrayList<>();
+    for (ManagedFilter managed : managedFilters()) {
+      Filter filter = session.getEnabledFilter(managed.name());
+      if (filter != null) {
+        String paramName = managed.paramName();
+        enabledFilters.add(new EnabledFilter(managed.name(), paramName,
+            paramName == null ? null : filter.getParameterValue(paramName)));
+      }
+    }
+
+    return new FilterState(enabledFilters);
+  }
+
+  /**
+   * Restores the state of the filters returned by {@link #saveFilters()}.
+   *
+   * @param state the state
+   */
+  public void restoreFilters(FilterState state) {
+    disableAllFilters();
+
+    Session session = Objects.requireNonNull(Objects.requireNonNull(em).unwrap(Session.class));
+    for (EnabledFilter enabled : state.enabledFilters) {
+      Filter filter = session.enableFilter(enabled.name());
+      String paramName = enabled.paramName();
+      if (paramName != null) {
+        filter.setParameter(paramName, enabled.paramValue());
+      }
+    }
+  }
+
+  /** Returns the filters which {@link #disableAllFilters()} disables. */
+  private List<ManagedFilter> managedFilters() {
+    List<ManagedFilter> list = new ArrayList<>();
+    if (usesSoftDeleteFeature) {
+      list.add(new ManagedFilter("softDeleteFilter", null));
+    }
+
+    if (usesGroupFeature) {
+      list.add(new ManagedFilter("groupFilter", Objects.requireNonNull(groupColumnName)));
+      customGroupFilterParamNameMap
+          .forEach((name, paramName) -> list.add(new ManagedFilter(name, paramName)));
+    }
+
+    return list;
+  }
+
+  private record ManagedFilter(String name, @Nullable String paramName) {
+  }
+
+  private record EnabledFilter(String name, @Nullable String paramName,
+      @Nullable Object paramValue) {
+  }
+
+  /**
+   * Is the state of the filters returned by {@link #saveFilters()}.
+   */
+  public static final class FilterState {
+
+    private final List<EnabledFilter> enabledFilters;
+
+    private FilterState(List<EnabledFilter> enabledFilters) {
+      this.enabledFilters = List.copyOf(enabledFilters);
+    }
   }
 }

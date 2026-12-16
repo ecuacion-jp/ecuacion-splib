@@ -353,25 +353,6 @@ public class SpecFactory<T extends SplibEntity> {
     };
   }
 
-  @SuppressWarnings({"unused"})
-  private Specification<T> selectSearchPattern(String propertyPath, String value,
-      String criteriaValue, boolean ignoresCase) {
-    return (root, query, cb) -> {
-      if (StringUtils.isEmpty(value)) {
-        return null;
-      }
-
-      Path<String> criteriaFieldTmp = getPath(root, propertyPath);
-      Expression<String> criteriaField =
-          ignoresCase ? cb.upper(criteriaFieldTmp) : criteriaFieldTmp;
-      String finalCriteriaValue = ignoresCase
-          ? (criteriaValue == null ? "" : criteriaValue.toUpperCase(Locale.ROOT))
-          : (criteriaValue == null ? "" : criteriaValue);
-
-      return cb.like(criteriaField, finalCriteriaValue);
-    };
-  }
-
   private <X> @Nullable Path<X> getPath(Root<T> root, String propertyPath) {
     // Loop the number of "." in propertyPath
     String[] fields = propertyPath.split("\\.", -1);

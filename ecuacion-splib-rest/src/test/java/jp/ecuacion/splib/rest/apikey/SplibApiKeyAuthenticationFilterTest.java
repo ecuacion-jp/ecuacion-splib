@@ -245,7 +245,7 @@ class SplibApiKeyAuthenticationFilterTest {
   }
 
   @Test
-  void successfulMatchResetsTheFailureCountForThatIp() throws Exception {
+  void successfulMatchDoesNotResetTheFailureCountForThatIp() throws Exception {
     SplibApiKeyAuthenticationFilter filter = new SplibApiKeyAuthenticationFilter(
         new FixedValuesProvider(List.of(plain(FIRST_KEY))), rateLimitEnv(3));
 
@@ -259,16 +259,15 @@ class SplibApiKeyAuthenticationFilterTest {
     doFilterFromIp(filter, FIRST_KEY, "10.0.0.1", successResponse);
     assertEquals(200, successResponse.getStatus());
 
-    // Two more failures afterward: if the count hadn't been reset by the success above, this
-    // would be the 3rd and 4th failure and would already be locked out.
-    for (int i = 0; i < 2; i++) {
-      MockHttpServletResponse response = new MockHttpServletResponse();
-      doFilterFromIp(filter, "wrong-key", "10.0.0.1", response);
-      assertEquals(401, response.getStatus());
-    }
-    MockHttpServletResponse stillOkResponse = new MockHttpServletResponse();
-    doFilterFromIp(filter, FIRST_KEY, "10.0.0.1", stillOkResponse);
-    assertEquals(200, stillOkResponse.getStatus());
+    // One more failure is the 3rd: the success above didn't reset the count, so a client with a
+    // key of its own cannot try other keys without limit by succeeding between the failures.
+    MockHttpServletResponse failureResponse = new MockHttpServletResponse();
+    doFilterFromIp(filter, "wrong-key", "10.0.0.1", failureResponse);
+    assertEquals(401, failureResponse.getStatus());
+
+    MockHttpServletResponse lockedOutResponse = new MockHttpServletResponse();
+    doFilterFromIp(filter, FIRST_KEY, "10.0.0.1", lockedOutResponse);
+    assertEquals(401, lockedOutResponse.getStatus());
   }
 
   @Test

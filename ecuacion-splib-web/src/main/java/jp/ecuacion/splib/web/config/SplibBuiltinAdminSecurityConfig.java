@@ -16,16 +16,21 @@
 package jp.ecuacion.splib.web.config;
 
 import jakarta.servlet.http.HttpServletResponse;
+import java.time.Clock;
 import java.util.List;
 import jp.ecuacion.lib.core.logging.DetailLogger;
+import jp.ecuacion.splib.core.util.SplibAttemptLimiter;
 import jp.ecuacion.splib.core.util.SplibHashedPropertyResolver;
 import jp.ecuacion.splib.core.util.SplibHashedPropertyResolver.Outcome;
 import jp.ecuacion.splib.core.util.SplibHashedPropertyResolver.Result;
+import jp.ecuacion.splib.web.login.SplibPasswordFailureLimit;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -34,6 +39,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.security.web.authentication.www.BasicAuthenticationEntryPoint;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 
@@ -78,6 +84,17 @@ import org.springframework.security.web.context.RequestAttributeSecurityContextR
  *     <em>both</em> are set, that is instead a misconfiguration only whoever controls
  *     {@code application.properties} could cause, so, also like REST, it is logged as an error
  *     and answered with 500 rather than the generic 401.</p>
+ *
+ * <p><strong>Wrong passwords are limited per IP.</strong> Since the username is fixed, limiting
+ *     them per username would lock out the real admin as well. An IP with too many wrong passwords
+ *     ({@code jp.ecuacion.splib.web.builtin-admin-login.failure.max-attempts}, default
+ *     {@value #DEFAULT_MAX_FAILURES}, in {@code .failure.window-minutes}, default
+ *     {@value #DEFAULT_WINDOW_MINUTES}) is rejected with 401 without checking the password, until
+ *     the window passes. A successful authentication doesn't clear the count. The IP is
+ *     {@code getRemoteAddr()}: behind a reverse proxy, use
+ *     {@code server.forward-headers-strategy=native}. The IPs are counted by
+ *     {@link SplibAttemptLimiter}: when too many IPs are failing in a short time, the IPs not
+ *     counted yet are also rejected until the window passes.</p>
  */
 @Configuration
 public class SplibBuiltinAdminSecurityConfig {
@@ -91,7 +108,25 @@ public class SplibBuiltinAdminSecurityConfig {
 
   private static final String REALM_NAME = "ecuacion-splib";
 
+  /** The default number of wrong passwords allowed per IP in the window. */
+  static final int DEFAULT_MAX_FAILURES = 10;
+
+  /** The default window in minutes in which the wrong passwords are counted. */
+  static final int DEFAULT_WINDOW_MINUTES = 15;
+
+  private final SplibAttemptLimiter failureLimiter;
+
   private final DetailLogger detailLog = new DetailLogger(this);
+
+  /**
+   * Constructs a new instance.
+   *
+   * @param environment environment, to read the limit of wrong passwords
+   */
+  public SplibBuiltinAdminSecurityConfig(Environment environment) {
+    failureLimiter = SplibPasswordFailureLimit.limiter(environment, PROPERTY_PREFIX + ".",
+        "failure", DEFAULT_MAX_FAILURES, DEFAULT_WINDOW_MINUTES, Clock.systemUTC());
+  }
 
   /**
    * Provides SecurityFilterChain for {@code ecuacion-splib}'s own built-in admin pages.
@@ -136,6 +171,14 @@ public class SplibBuiltinAdminSecurityConfig {
       @Override
       public Authentication authenticate(Authentication authentication)
           throws AuthenticationException {
+        String detailsAddress = authentication.getDetails() instanceof WebAuthenticationDetails d
+            ? d.getRemoteAddress() : null;
+        String remoteAddress = detailsAddress != null ? detailsAddress : "unknown";
+        // Not logged, so that the requests rejected here do not fill the log.
+        if (failureLimiter.isExceeded(remoteAddress)) {
+          throw new LockedException("Too many wrong passwords.");
+        }
+
         String presentedUsername = String.valueOf(authentication.getPrincipal());
         String presentedPassword = String.valueOf(authentication.getCredentials());
 
@@ -149,6 +192,7 @@ public class SplibBuiltinAdminSecurityConfig {
 
         if (!BUILTIN_ADMIN_USERNAME.equals(presentedUsername)
             || result.getOutcome() != Outcome.MATCHED) {
+          failureLimiter.record(remoteAddress);
           throw new BadCredentialsException("Bad credentials");
         }
 

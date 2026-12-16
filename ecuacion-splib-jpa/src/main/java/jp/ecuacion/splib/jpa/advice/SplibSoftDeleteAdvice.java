@@ -16,10 +16,10 @@
 package jp.ecuacion.splib.jpa.advice;
 
 import java.util.Optional;
-import jp.ecuacion.splib.jpa.bean.SplibControllerAdviceInfoBean;
 import jp.ecuacion.splib.jpa.entity.SplibEntity;
 import jp.ecuacion.splib.jpa.repository.SplibRepository;
 import jp.ecuacion.splib.jpa.util.SplibJpaFilterUtil;
+import jp.ecuacion.splib.jpa.util.SplibJpaFilterUtil.FilterState;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.Before;
 
@@ -64,9 +64,9 @@ public abstract class SplibSoftDeleteAdvice {
    */
   private void beforeAdvice(SplibEntity entity, SplibRepository<SplibEntity, ?> repo) {
 
-    // Not idiomatic Spring, but ThreadLocal is used because injection via @Bean etc. did not work.
-    Object groupId = SplibControllerAdviceInfoBean.getGroupId();
-
+    // Restores the state before this (not the default state), so that a filter disabled on
+    // purpose before saving stays disabled.
+    FilterState state = filterUtil.saveFilters();
     filterUtil.disableAllFilters();
 
     try {
@@ -75,7 +75,7 @@ public abstract class SplibSoftDeleteAdvice {
     } finally {
       // Restore the filters even on exceptions,
       // since the rest of the request (like an error page) still uses the same session.
-      filterUtil.enableAllFilters(groupId);
+      filterUtil.restoreFilters(state);
     }
   }
 

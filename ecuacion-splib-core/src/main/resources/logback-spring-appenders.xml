@@ -28,6 +28,21 @@
 	<Property name="archivefile-path" value="${archive-dir}/${project-name}" />
 
 	<!--
+		Limits of the archived log files, so that a flood of log lines (for example, requests
+		rejected during an attack) cannot fill the disk. When the archives of an appender exceed
+		its total-size-cap, the oldest ones are deleted, and the archives older than max-history
+		days are deleted. Set the Spring properties to change them.
+		logback applies total-size-cap only when max-history is set, so max-history is set too,
+		long enough not to delete the archives by their age in practice.
+	 -->
+	<springProperty scope="context" name="log-max-history"
+		source="jp.ecuacion.splib.core.log.max-history" defaultValue="3650" />
+	<springProperty scope="context" name="detail-log-total-size-cap"
+		source="jp.ecuacion.splib.core.log.detail.total-size-cap" defaultValue="5GB" />
+	<springProperty scope="context" name="error-log-total-size-cap"
+		source="jp.ecuacion.splib.core.log.error.total-size-cap" defaultValue="1GB" />
+
+	<!--
 		File output for both the app's own logs and logs from Spring and other external
 		frameworks/libraries. Loggers that need a detail level different from the root
 		logger (jp.ecuacion, app-root, org.springframework.security, org.hibernate.SQL, etc.)
@@ -45,6 +60,8 @@
 			<!-- File naming pattern for rotation -->
 			<fileNamePattern>${archivefile-path}-${detail-filename-postfix:-detail}-%d{yyyy-MM-dd}.%i.log.zip</fileNamePattern>
 			<maxFileSize>10MB</maxFileSize>
+			<maxHistory>${log-max-history}</maxHistory>
+			<totalSizeCap>${detail-log-total-size-cap}</totalSizeCap>
 		</rollingPolicy>
 
 		<encoder>
@@ -61,6 +78,8 @@
 			<!-- File naming pattern for rotation -->
 			<fileNamePattern>${archive-dir}/error-%d{yyyy-MM-dd}.%i.log.zip</fileNamePattern>
 			<maxFileSize>10MB</maxFileSize>
+			<maxHistory>${log-max-history}</maxHistory>
+			<totalSizeCap>${error-log-total-size-cap}</totalSizeCap>
 		</rollingPolicy>
 
 		<encoder>

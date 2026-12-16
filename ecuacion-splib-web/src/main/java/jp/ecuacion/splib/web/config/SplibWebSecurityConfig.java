@@ -19,11 +19,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import jp.ecuacion.splib.core.bean.AuthorizationBean;
+import jp.ecuacion.splib.web.login.SplibLoginAttemptLimit;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.security.autoconfigure.web.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -41,6 +45,18 @@ import org.springframework.security.web.SecurityFilterChain;
  * <p>To enable Google / Apple social login, extend
  *     {@link SplibOauth2WebSecurityConfig} instead, which adds OAuth2 login
  *     on top of this class.</p>
+ *
+ * <p><strong>Limit of wrong passwords.</strong> It can be enabled by
+ *     {@code jp.ecuacion.splib.web.login.attempt-limit.enabled}. See
+ *     {@link SplibLoginAttemptLimit}, which is registered as a bean by this class.</p>
+ *
+ * <p><strong>The admins.</strong> When {@code SplibWebSecurityConfigForAdmin} is also used, the
+ *     app's {@code UserDetailsService} must tell the admins from the others by the path of the
+ *     request (the login page of the admins is {@code /public/adminLogin/**}), and must not
+ *     return the admins on the login page of this class. Both login pages share the
+ *     {@code UserDetailsService}, so otherwise an admin could log in on the login page of this
+ *     class, which the protection of the admin login (the login code, the session check and the
+ *     limit of wrong passwords of the admin login) doesn't cover.</p>
  */
 public abstract class SplibWebSecurityConfig {
 
@@ -48,6 +64,8 @@ public abstract class SplibWebSecurityConfig {
    * Defines the string for the role "ACCOUNT_FULL_ACCESS".
    */
   public static final String ACCOUNT_FULL_ACCESS = "ACCOUNT_FULL_ACCESS";
+
+  private static final String LOGIN_FAILURE_URL = "/public/login/page?error";
 
   private PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
@@ -63,7 +81,7 @@ public abstract class SplibWebSecurityConfig {
    *     No-login applications should override this via
    *     {@link SplibWebSecurityConfigForNoLogin} which returns {@code false},
    *     causing {@code formLogin} and {@code logout} to be disabled in
-   *     {@link #filterChain(HttpSecurity)}.</p>
+   *     {@link #filterChain(HttpSecurity, SplibLoginAttemptLimit)}.</p>
    *
    * @return {@code true} if login is enabled
    */
@@ -96,7 +114,12 @@ public abstract class SplibWebSecurityConfig {
    *
    * <p>There's a reserved role: {@code ACCOUNT_FULL_ACCESS}.
    *     This offers full access to /account/**
-   *     so it's easily used for admin user or power user.</p>
+   *     so it's easily used for power user.</p>
+   *
+   * <p>Don't add the roles of admins ({@code SplibWebSecurityConfigForAdmin}) here.
+   *     The protection of the admin login (the login code and the session check) applies to
+   *     {@code /admin/**} only, so an admin waiting for the login code could use the pages here
+   *     without entering it.</p>
    *
    * @return the role list of AuthorizationBean
    */
@@ -112,6 +135,19 @@ public abstract class SplibWebSecurityConfig {
   @Bean
   PasswordEncoder passwordEncoder() {
     return passwordEncoder;
+  }
+
+  /**
+   * Provides the limit of wrong passwords of the login. See {@link SplibLoginAttemptLimit}.
+   *
+   * @param environment environment
+   * @param userDetailsService the app's {@code UserDetailsService}
+   * @return the limit
+   */
+  @Bean
+  SplibLoginAttemptLimit splibLoginAttemptLimit(Environment environment,
+      ObjectProvider<UserDetailsService> userDetailsService) {
+    return new SplibLoginAttemptLimit(environment, userDetailsService::getIfUnique);
   }
 
   /**
@@ -137,15 +173,28 @@ public abstract class SplibWebSecurityConfig {
    */
   @Order(29)
   @Bean
-  SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+  SecurityFilterChain filterChain(HttpSecurity http, SplibLoginAttemptLimit attemptLimit)
+      throws Exception {
 
     http.httpBasic(basic -> basic.disable());
 
-    if (isLoginEnabled()) {
+    if (isLoginEnabled() && attemptLimit.isEnabled()) {
       http.formLogin(login -> login.loginPage(getLoginNeededPage())
-          .loginProcessingUrl("/public/login/action").usernameParameter("login.username")
+          .loginProcessingUrl("/public/login/action")
+          .usernameParameter(SplibLoginAttemptLimit.USERNAME_PARAMETER)
+          .passwordParameter("login.password")
+          .successHandler(attemptLimit.createSuccessHandler(getDefaultSuccessUrl()))
+          .failureHandler(attemptLimit.createFailureHandler(LOGIN_FAILURE_URL)));
+      http.authenticationProvider(attemptLimit.createAuthenticationProvider());
+
+      configureOauth2Login(http);
+
+    } else if (isLoginEnabled()) {
+      http.formLogin(login -> login.loginPage(getLoginNeededPage())
+          .loginProcessingUrl("/public/login/action")
+          .usernameParameter(SplibLoginAttemptLimit.USERNAME_PARAMETER)
           .passwordParameter("login.password").defaultSuccessUrl(getDefaultSuccessUrl(), true)
-          .failureUrl("/public/login/page?error"));
+          .failureUrl(LOGIN_FAILURE_URL));
 
       configureOauth2Login(http);
     } else {

@@ -423,6 +423,12 @@ footer{
   border-left: 22px solid #99dddd;
 }
 
+/* thumbnail of an image in fileSpeechBalloon */
+.balloon-file-thumbnail {
+  max-width: 160px;
+  max-height: 120px;
+}
+
 /* responsive navbar (navbarRoot) fixes */
 
 /* Bootstrap's ".container" utility class (used here only as a plain flex

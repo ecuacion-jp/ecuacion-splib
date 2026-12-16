@@ -232,6 +232,85 @@ class SplibAdminLoginProtectionTest {
     }
 
     @Test
+    @DisplayName("the failure of the mail at the login is returned once")
+    void initialSendFailureConsumedOnce() throws Exception {
+      mail.fails = true;
+      login();
+
+      assertThat(protection.consumeInitialSendFailure(request())).isTrue();
+      assertThat(protection.consumeInitialSendFailure(request())).isFalse();
+    }
+
+    @Test
+    @DisplayName("the failure of the mail at the login is not recorded when the mail is sent")
+    void noInitialSendFailureWhenSent() throws Exception {
+      login();
+
+      assertThat(protection.consumeInitialSendFailure(request())).isFalse();
+    }
+
+    @Test
+    @DisplayName("the failure of the mail at the login is removed by resending")
+    void initialSendFailureRemovedByResend() throws Exception {
+      mail.fails = true;
+      login();
+      mail.fails = false;
+
+      assertThat(protection.resendLoginCode(request())).isEqualTo(ResendResult.SENT);
+      assertThat(protection.consumeInitialSendFailure(request())).isFalse();
+      assertThat(verify(mail.lastCode())).isEqualTo(VerifyResult.OK);
+    }
+
+    @Test
+    @DisplayName("the failure of the mail at the login is removed by logging in again")
+    void initialSendFailureRemovedByLogin() throws Exception {
+      mail.fails = true;
+      login();
+      mail.fails = false;
+      login();
+
+      assertThat(protection.consumeInitialSendFailure(request())).isFalse();
+    }
+
+    @Test
+    @DisplayName("the code not sent at the login cannot be used")
+    void codeNotSentAtLoginIsUnusable() throws Exception {
+      mail.fails = true;
+      login();
+
+      assertThat(session.getAttribute("jp.ecuacion.splib.web.adminLogin.code")).isNull();
+      assertThat(verify("000000")).isEqualTo(VerifyResult.UNUSABLE);
+    }
+
+    @Test
+    @DisplayName("failing to resend makes the previous code unusable")
+    void codeNotResentIsUnusable() throws Exception {
+      login();
+      String code = mail.lastCode();
+      mail.fails = true;
+
+      assertThat(protection.resendLoginCode(request())).isEqualTo(ResendResult.SEND_FAILED);
+      assertThat(verify(code)).isEqualTo(VerifyResult.UNUSABLE);
+    }
+
+    @Test
+    @DisplayName("failing to resend is not counted in the resend limit")
+    void failedResendNotCounted() throws Exception {
+      login();
+      mail.fails = true;
+      for (int i = 0; i < 10; i++) {
+        assertThat(protection.resendLoginCode(request())).isEqualTo(ResendResult.SEND_FAILED);
+      }
+
+      mail.fails = false;
+      for (int i = 0; i < 5; i++) {
+        assertThat(protection.resendLoginCode(request())).isEqualTo(ResendResult.SENT);
+      }
+
+      assertThat(protection.resendLoginCode(request())).isEqualTo(ResendResult.LIMIT_EXCEEDED);
+    }
+
+    @Test
     @DisplayName("A-26: without the admin login, the state is NOT_LOGGED_IN and nothing is done")
     void notLoggedIn() {
       assertThat(protection.getLoginCodeState(request())).isEqualTo(LoginCodeState.NOT_LOGGED_IN);
@@ -366,6 +445,37 @@ class SplibAdminLoginProtectionTest {
       protection.createLoginFailureHandler("/public/adminLogin/page?error")
           .onAuthenticationFailure(request(), response, new BadCredentialsException("wrong"));
       assertThat(response.getRedirectedUrl()).isEqualTo("/public/adminLogin/page?error");
+    }
+
+    @Test
+    @DisplayName("the wrong passwords of a login ID not found by SplibAdminAccountProvider "
+        + "are not counted, so random login IDs cannot fill the limiter")
+    void notFoundNotCounted() throws Exception {
+      AuthenticationFailureHandler handler =
+          protection.createLoginFailureHandler("/public/adminLogin/page?error");
+      for (int i = 0; i < 20; i++) {
+        fail(handler, "nobody@example.com");
+      }
+
+      protection.createAttemptLimitAuthenticationProvider().authenticate(
+          UsernamePasswordAuthenticationToken.unauthenticated("nobody@example.com", "password"));
+    }
+
+    @Test
+    @DisplayName("without SplibAdminAccountProvider, every login ID is counted")
+    void withoutAccountProvider() throws Exception {
+      protection = new SplibAdminLoginProtection(new MockEnvironment()
+          .withProperty(PROPERTY_ATTEMPT_LIMIT_ENABLED, "true"), null, null, "/admin/home/page",
+          clock);
+      AuthenticationFailureHandler handler =
+          protection.createLoginFailureHandler("/public/adminLogin/page?error");
+      for (int i = 0; i < 10; i++) {
+        fail(handler, "nobody@example.com");
+      }
+
+      assertThatThrownBy(() -> protection.createAttemptLimitAuthenticationProvider().authenticate(
+          UsernamePasswordAuthenticationToken.unauthenticated("nobody@example.com", "password")))
+          .isInstanceOf(LockedException.class);
     }
 
     @Test

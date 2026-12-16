@@ -31,6 +31,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
@@ -42,6 +43,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
@@ -96,30 +98,67 @@ class SplibBuiltinAdminSecurityConfigTest {
 
   private Result access(@Nullable String username, @Nullable String password,
       MockHttpSession session) throws Exception {
+    try (AnnotationConfigWebApplicationContext context = newContext(Map.of())) {
+      return access(context, username, password, session, "127.0.0.1");
+    }
+  }
+
+  private static AnnotationConfigWebApplicationContext newContext(
+      Map<String, Object> springProperties) {
+    AnnotationConfigWebApplicationContext context = new AnnotationConfigWebApplicationContext();
+    MockServletContext servletContext = new MockServletContext();
+    context.setServletContext(servletContext);
+    context.getEnvironment().getPropertySources()
+        .addFirst(new MapPropertySource("test", springProperties));
+    context.register(AppConfig.class, SplibBuiltinAdminSecurityConfig.class);
+    context.refresh();
+    servletContext.setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE,
+        context);
+    return context;
+  }
+
+  private static Result access(AnnotationConfigWebApplicationContext context,
+      @Nullable String username, @Nullable String password, MockHttpSession session,
+      String remoteAddr) throws Exception {
+    MockHttpServletRequest request =
+        new MockHttpServletRequest(context.getServletContext(), "GET", URI);
+    request.setServletPath(URI);
+    request.setSession(session);
+    request.setRemoteAddr(remoteAddr);
+    if (username != null) {
+      request.addHeader("Authorization", "Basic " + Base64.getEncoder()
+          .encodeToString((username + ":" + password).getBytes(StandardCharsets.UTF_8)));
+    }
+
+    Result result = new Result();
+    MockHttpServletResponse response = new MockHttpServletResponse();
+    FilterChain chain = (req, res) -> result.reached = true;
+    context.getBean("springSecurityFilterChain", FilterChainProxy.class).doFilter(request,
+        response, chain);
+    result.status = response.getStatus();
+    return result;
+  }
+
+  @Test
+  @DisplayName("rejects an IP with too many wrong passwords, even with the right one, "
+      + "and not the other IPs")
+  void tooManyWrongPasswords() throws Exception {
     try (AnnotationConfigWebApplicationContext context =
-        new AnnotationConfigWebApplicationContext()) {
-      MockServletContext servletContext = new MockServletContext();
-      context.setServletContext(servletContext);
-      context.register(AppConfig.class, SplibBuiltinAdminSecurityConfig.class);
-      context.refresh();
-      servletContext.setAttribute(WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE,
-          context);
+        newContext(Map.of(PREFIX + ".failure.max-attempts", "2"))) {
+      access(context, "ecuacion-splib", "wrong", new MockHttpSession(), "10.0.0.1");
+      assertThat(access(context, "ecuacion-splib", PASSWORD, new MockHttpSession(), "10.0.0.1")
+          .reached).isTrue();
 
-      MockHttpServletRequest request = new MockHttpServletRequest(servletContext, "GET", URI);
-      request.setServletPath(URI);
-      request.setSession(session);
-      if (username != null) {
-        request.addHeader("Authorization", "Basic " + Base64.getEncoder()
-            .encodeToString((username + ":" + password).getBytes(StandardCharsets.UTF_8)));
-      }
+      // The success above doesn't clear the count: this is the 2nd wrong password.
+      access(context, "other", "wrong", new MockHttpSession(), "10.0.0.1");
 
-      Result result = new Result();
-      MockHttpServletResponse response = new MockHttpServletResponse();
-      FilterChain chain = (req, res) -> result.reached = true;
-      context.getBean("springSecurityFilterChain", FilterChainProxy.class).doFilter(request,
-          response, chain);
-      result.status = response.getStatus();
-      return result;
+      Result result =
+          access(context, "ecuacion-splib", PASSWORD, new MockHttpSession(), "10.0.0.1");
+      assertThat(result.reached).isFalse();
+      assertThat(result.status).isEqualTo(401);
+
+      assertThat(access(context, "ecuacion-splib", PASSWORD, new MockHttpSession(), "10.0.0.2")
+          .reached).isTrue();
     }
   }
 
@@ -190,6 +229,16 @@ class SplibBuiltinAdminSecurityConfigTest {
     access("ecuacion-splib", PASSWORD, session);
     assertThat(session.getAttribute(CONTEXT_KEY))
         .isNull();
+  }
+
+  @Test
+  @DisplayName("uses password-bcrypt when password-plain is empty")
+  void emptyPlainWithBcrypt() throws Exception {
+    properties.put(PREFIX + ".password-plain", "");
+    properties.put(PREFIX + ".password-bcrypt", new BCryptPasswordEncoder().encode(PASSWORD));
+
+    assertThat(access("ecuacion-splib", PASSWORD, new MockHttpSession()).reached).isTrue();
+    assertThat(access("ecuacion-splib", "", new MockHttpSession()).reached).isFalse();
   }
 
   @Test

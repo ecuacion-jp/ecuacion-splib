@@ -22,12 +22,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
-import jp.ecuacion.splib.jpa.bean.SplibControllerAdviceInfoBean;
 import jp.ecuacion.splib.jpa.entity.SplibEntity;
 import jp.ecuacion.splib.jpa.repository.SplibRepository;
 import jp.ecuacion.splib.jpa.util.SplibJpaFilterUtil;
+import jp.ecuacion.splib.jpa.util.SplibJpaFilterUtil.FilterState;
 import org.aspectj.lang.JoinPoint;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,6 +41,8 @@ class SplibSoftDeleteAdviceTest {
   private SplibRepository<SplibEntity, Object> repo;
   @SuppressWarnings("null")
   private JoinPoint joinPoint;
+  @SuppressWarnings("null")
+  private FilterState state;
 
   @SuppressWarnings("unchecked")
   @BeforeEach
@@ -56,12 +57,8 @@ class SplibSoftDeleteAdviceTest {
     when(joinPoint.getArgs()).thenReturn(new Object[] {entity});
     when(joinPoint.getThis()).thenReturn(repo);
 
-    SplibControllerAdviceInfoBean.setGroupId(1L);
-  }
-
-  @AfterEach
-  void tearDown() {
-    SplibControllerAdviceInfoBean.removeGroupId();
+    state = mock(FilterState.class);
+    when(filterUtil.saveFilters()).thenReturn(state);
   }
 
   private SplibSoftDeleteAdvice createAdvice() {
@@ -70,21 +67,22 @@ class SplibSoftDeleteAdviceTest {
 
   @SuppressWarnings("null")
   @Test
-  @DisplayName("disables the filters during the procedure and restores them with the group ID")
+  @DisplayName("disables the filters during the procedure and restores the state before it")
   void restoresFilters() {
     when(repo.findByIdAndSoftDeleteFieldTrueFromAllGroups(any())).thenReturn(Optional.empty());
 
     createAdvice().onBeforeSave(joinPoint);
 
     InOrder order = inOrder(filterUtil, repo);
+    order.verify(filterUtil).saveFilters();
     order.verify(filterUtil).disableAllFilters();
     order.verify(repo).findByIdAndSoftDeleteFieldTrueFromAllGroups(any());
-    order.verify(filterUtil).enableAllFilters(1L);
+    order.verify(filterUtil).restoreFilters(state);
   }
 
   @SuppressWarnings("null")
   @Test
-  @DisplayName("restores the filters with the group ID when the procedure throws an exception")
+  @DisplayName("restores the state of the filters when the procedure throws an exception")
   void restoresFiltersOnException() {
     when(repo.findByIdAndSoftDeleteFieldTrueFromAllGroups(any()))
         .thenThrow(new IllegalStateException("test"));
@@ -93,8 +91,9 @@ class SplibSoftDeleteAdviceTest {
         .isInstanceOf(IllegalStateException.class);
 
     InOrder order = inOrder(filterUtil, repo);
+    order.verify(filterUtil).saveFilters();
     order.verify(filterUtil).disableAllFilters();
     order.verify(repo).findByIdAndSoftDeleteFieldTrueFromAllGroups(any());
-    order.verify(filterUtil).enableAllFilters(1L);
+    order.verify(filterUtil).restoreFilters(state);
   }
 }

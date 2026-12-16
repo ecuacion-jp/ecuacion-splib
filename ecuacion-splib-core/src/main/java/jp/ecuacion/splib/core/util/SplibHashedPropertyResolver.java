@@ -113,7 +113,9 @@ public class SplibHashedPropertyResolver {
       return new Result(Outcome.NOT_CONFIGURED, configuredKeys);
     }
 
-    boolean matched = plainValue != null
+    // Decided by configuredKeys (not by null), so that an empty password-plain with
+    // password-bcrypt set uses password-bcrypt, instead of comparing with the empty string.
+    boolean matched = configuredKeys.get(0).equals(plainKey) && plainValue != null
         ? MessageDigest.isEqual(presentedValue.getBytes(StandardCharsets.UTF_8),
             plainValue.getBytes(StandardCharsets.UTF_8))
         : new BCryptPasswordEncoder().matches(presentedValue, bcryptValue);

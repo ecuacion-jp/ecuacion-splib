@@ -318,9 +318,69 @@
 				<div class="faceicon" th:if="${!isMyMessage}" th:classappend="${continuesFromPrevious ? 'invisible' : ''}">
 					<img th:src="@{/images/speech-balloon-account-icon.png}" alt="" />
 				</div>
-				<div>
+				<!--/* Fit the balloon to the message, so it is not stretched to the width of the name or the timestamp. */-->
+				<div class="d-flex flex-column" th:classappend="${isMyMessage ? 'align-items-end' : 'align-items-start'}">
 					<div class="name" th:if="${!isMyMessage and !continuesFromPrevious}" th:text="${name}"></div>
 					<div th:classappend="${'says' + (isSelectable ? '-selectable' : '')}" th:text="${messageString}"></div>
+					<div class="name mt-1" th:if="${!continuesToNext and !#strings.isEmpty(timestamp)}"
+							th:style="${'font-size: 60%; ' + (isMyMessage ? '' : 'display: flex; align-items: flex-end;')}">
+						<span th:style="${isMyMessage ? 'margin-left: auto;' : ''}" th:text="${timestamp}"></span>
+					</div>
+				</div>
+			</div>
+		</div></th:block>
+	</div>
+
+	<!--/* file speech balloon: a balloon that shows a file (e.g. an attachment of a post) as a link,
+			in the same style as speechBalloon. */-->
+	<!--/* arguments:
+		- href			URL of the link (download of the file, or display of the image).
+		- fileName		file name to show.
+		- sizeLabel		size of the file to show (e.g. "2.5 KB").
+		- imageSrc		URL of the thumbnail when the file is an image.
+						When null, a file icon with the extension (up to 4 characters) is shown,
+						and the link opens in the same tab (= download).
+						Otherwise the thumbnail is shown and the link opens in a new tab.
+		- isMyMessage, name, timestamp: the same as speechBalloon.
+	 */-->
+	<!--/* options: the same as speechBalloon ('continuesToNext', 'continuesFromPrevious'). */-->
+	<div th:fragment="fileSpeechBalloon(href, fileName, sizeLabel, imageSrc, isMyMessage, name, timestamp, options)" th:remove="tag">
+ 		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: fragmentFileSpeechBalloon}, ${options})}"></div>
+
+		<th:block th:if="false"><div th:fragment="fragmentFileSpeechBalloon" th:remove="tag">
+			<div th:classappend="'balloon_' + ${isMyMessage ? 'r' : 'l'}
+						+ ${continuesToNext ? ' balloon-continues-to-next' : ''}
+						+ ${continuesFromPrevious ? ' balloon-continues-from-previous' : ''}"
+					th:with="continuesToNext=${#optUtil.hasKey(options, 'continuesToNext')},
+						continuesFromPrevious=${#optUtil.hasKey(options, 'continuesFromPrevious')}">
+				<div class="faceicon" th:if="${!isMyMessage}" th:classappend="${continuesFromPrevious ? 'invisible' : ''}">
+					<img th:src="@{/images/speech-balloon-account-icon.png}" alt="" />
+				</div>
+				<!--/* Fit the balloon to the file, so it is not stretched to the width of the name or the timestamp. */-->
+				<div class="d-flex flex-column" th:classappend="${isMyMessage ? 'align-items-end' : 'align-items-start'}">
+					<div class="name" th:if="${!isMyMessage and !continuesFromPrevious}" th:text="${name}"></div>
+					<div class="says">
+						<a class="d-flex align-items-center gap-3 text-reset text-decoration-none" th:href="${href}"
+								th:target="${imageSrc != null ? '_blank' : null}" th:rel="${imageSrc != null ? 'noopener' : null}">
+							<th:block th:if="${imageSrc != null}">
+								<img class="balloon-file-thumbnail rounded" th:src="${imageSrc}" alt="">
+							</th:block>
+							<th:block th:if="${imageSrc == null}">
+								<!--/* file icon: a white sheet with a folded corner and the extension in it. */-->
+								<svg width="36" height="44" viewBox="0 0 36 44" aria-hidden="true"
+										th:with="ext=${fileName.contains('.') ? #strings.toUpperCase(fileName.substring(fileName.lastIndexOf('.') + 1)) : ''}">
+									<path d="M6 1H23L35 13V39A4 4 0 0 1 31 43H6A4 4 0 0 1 2 39V5A4 4 0 0 1 6 1Z" fill="#fff" fill-opacity="0.9" />
+									<path d="M23 1V9A4 4 0 0 0 27 13H35Z" fill="currentColor" fill-opacity="0.18" />
+									<text th:if="${ext != '' and #strings.length(ext) <= 4}" class="text-body-secondary" x="18.5" y="34"
+											text-anchor="middle" font-size="8.5" font-weight="700" fill="currentColor" th:text="${ext}"></text>
+								</svg>
+							</th:block>
+							<div>
+								<div class="text-break text-decoration-underline" th:text="${fileName}"></div>
+								<div class="small text-muted" th:text="${sizeLabel}"></div>
+							</div>
+						</a>
+					</div>
 					<div class="name mt-1" th:if="${!continuesToNext and !#strings.isEmpty(timestamp)}"
 							th:style="${'font-size: 60%; ' + (isMyMessage ? '' : 'display: flex; align-items: flex-end;')}">
 						<span th:style="${isMyMessage ? 'margin-left: auto;' : ''}" th:text="${timestamp}"></span>

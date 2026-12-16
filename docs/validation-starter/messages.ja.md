@@ -47,7 +47,7 @@ lines.productCode=商品コード
 メッセージは、リクエストのロケール（`LocaleContextHolder`）で組み立てます。
 ロケールは Spring の `LocaleResolver` が決めます（既定では `Accept-Language` ヘッダー）。設定は不要です。
 
-ecuacion-lib-validation のメッセージは36言語分が同梱されているため、項目名の翻訳を足すだけで済みます。
+ecuacion-lib-validation のメッセージは37言語分が同梱されているため、項目名の翻訳を足すだけで済みます。
 
 ```properties
 # messages.properties

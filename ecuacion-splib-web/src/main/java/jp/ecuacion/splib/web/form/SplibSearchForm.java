@@ -19,6 +19,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
 import jp.ecuacion.lib.core.util.PropertiesFileUtil;
 import jp.ecuacion.splib.web.item.HtmlItemContainer;
 import jp.ecuacion.splib.web.util.SplibSecurityUtil.RolesAndAuthoritiesBean;
@@ -33,6 +35,13 @@ import org.springframework.data.domain.Sort.Direction;
 public abstract class SplibSearchForm extends SplibGeneralForm {
   public static final String DIRECTION_ASC = "asc";
   public static final String DIRECTION_DESC = "desc";
+
+  /** The maximum of recordsInScreen by default, which is the largest choice on the list page. */
+  public static final int DEFAULT_MAX_RECORDS_IN_SCREEN = 100;
+
+  /** The form of an item property path, like {@code acc.name}. */
+  private static final Pattern SORT_ITEM_PATTERN =
+      Pattern.compile("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*");
 
   /**
    * On the search and list screen, search conditions specified by the user should be retained.
@@ -146,8 +155,37 @@ public abstract class SplibSearchForm extends SplibGeneralForm {
     return Objects.requireNonNull(rtn);
   }
 
-  public void setSortItem(String sortItem) {
-    this.sortItem = sortItem;
+  /**
+   * Sets sortItem.
+   *
+   * <p>The value comes from the request, so it's replaced with {@link #getDefaultSortItem()}
+   *     when it's not in the form of an item property path (like {@code acc.name}), or when
+   *     {@link #getSortableItems()} returns items and it's not one of them.</p>
+   *
+   * @param sortItem sortItem
+   */
+  public void setSortItem(@Nullable String sortItem) {
+    Set<String> sortableItems = getSortableItems();
+    if (sortItem != null && SORT_ITEM_PATTERN.matcher(sortItem).matches()
+        && (sortableItems == null || sortableItems.contains(sortItem))) {
+      this.sortItem = sortItem;
+
+    } else {
+      this.sortItem = getDefaultSortItem();
+    }
+  }
+
+  /**
+   * Returns the items which can be sorted by, or {@code null} to allow any item.
+   *
+   * <p>Returns {@code null} by default. Since sortItem comes from the request, any property of
+   *     the entity can be sorted by, including the ones not shown in the list, which tells the
+   *     order of their values. Override it to allow only the items shown in the list.</p>
+   *
+   * @return the items which can be sorted by, or {@code null} to allow any item
+   */
+  protected @Nullable Set<String> getSortableItems() {
+    return null;
   }
 
   public String getDirection() {
@@ -184,16 +222,49 @@ public abstract class SplibSearchForm extends SplibGeneralForm {
     return page;
   }
 
-  public void setPage(Integer page) {
-    this.page = page;
+  /**
+   * Sets page.
+   *
+   * <p>The value comes from the request, so a negative value is replaced with {@code 0}.</p>
+   *
+   * @param page page
+   */
+  public void setPage(@Nullable Integer page) {
+    this.page = page == null || page < 0 ? Integer.valueOf(0) : page;
   }
 
   public Integer getRecordsInScreen() {
     return recordsInScreen;
   }
 
-  public void setRecordsInScreen(Integer recordsInScreen) {
-    this.recordsInScreen = recordsInScreen;
+  /**
+   * Sets recordsInScreen.
+   *
+   * <p>The value comes from the request, so it's kept within {@code 1} to
+   *     {@link #getMaxRecordsInScreen()}: a value less than {@code 1} is ignored,
+   *     and a value more than the maximum is replaced with the maximum.
+   *     Otherwise a huge value would load all the records at once.</p>
+   *
+   * @param recordsInScreen recordsInScreen
+   */
+  public void setRecordsInScreen(@Nullable Integer recordsInScreen) {
+    if (recordsInScreen == null || recordsInScreen < 1) {
+      return;
+    }
+
+    this.recordsInScreen = Math.min(recordsInScreen, getMaxRecordsInScreen());
+  }
+
+  /**
+   * Returns the maximum of recordsInScreen.
+   *
+   * <p>{@link #DEFAULT_MAX_RECORDS_IN_SCREEN} by default, which is the largest choice on the
+   *     list page. Override it to allow more.</p>
+   *
+   * @return the maximum of recordsInScreen
+   */
+  protected int getMaxRecordsInScreen() {
+    return DEFAULT_MAX_RECORDS_IN_SCREEN;
   }
 
   /**

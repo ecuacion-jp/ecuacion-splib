@@ -44,12 +44,21 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  *     URL generation see the connection as insecure even though the original client request was
  *     HTTPS. If your application is deployed behind such a proxy, set both
  *     {@code server.servlet.session.cookie.secure=true} and
- *     {@code server.forward-headers-strategy=framework} (or {@code native}) yourself — the proxy
- *     must also be configured to set the {@code X-Forwarded-Proto} header (or equivalent) for the
- *     latter to have any effect. The address recorded in the audit log
+ *     {@code server.forward-headers-strategy=native} yourself — the proxy must also be
+ *     configured to set the {@code X-Forwarded-Proto} header (or equivalent) for the latter to
+ *     have any effect. The address recorded in the audit log
  *     ({@code jp.ecuacion.splib.webmvc.audit}) is {@code HttpServletRequest#getRemoteAddr()} too,
  *     so without {@code server.forward-headers-strategy} it is the proxy's address, not the
  *     client's.</p>
+ *
+ * <p>Use {@code native} (Tomcat's {@code RemoteIpValve}), not {@code framework}
+ *     ({@code ForwardedHeaderFilter}). {@code native} trusts {@code X-Forwarded-*} only from the
+ *     internal proxies ({@code server.tomcat.remoteip.internal-proxies}) and takes the client
+ *     address from the right of {@code X-Forwarded-For}. {@code framework} takes the left-most
+ *     address from any caller, which the client can choose when the proxy appends to the header
+ *     (like nginx's {@code $proxy_add_x_forwarded_for}), so the address recorded in the audit
+ *     log, and the address counted by the rate limit of API keys of {@code ecuacion-splib-rest},
+ *     can be forged.</p>
  *
  * <p>{@code jp.ecuacion.splib.webmvc.audit} is scanned for the audit log, which registers nothing
  *     unless {@code jp.ecuacion.splib.core.audit-log.enabled=true}.</p>
