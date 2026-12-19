@@ -67,7 +67,7 @@
 		<!-- Not inherited from ecuacion-splib-parent (properties don't propagate via the BOM
 		     import below either), so redeclared here for spring-boot-maven-plugin's version.
 		     Change it together with the one in ecuacion-splib-parent (checked in ci.yml). -->
-		<spring-boot.version>4.1.3</spring-boot.version>
+		<spring-boot.version>4.2.0</spring-boot.version>
 		<!-- Default for surefire's "@{argLine}" below, so that it doesn't remain as a literal
 		     when jacoco's prepare-agent (which sets / appends to this property) is skipped. -->
 		<argLine></argLine>
