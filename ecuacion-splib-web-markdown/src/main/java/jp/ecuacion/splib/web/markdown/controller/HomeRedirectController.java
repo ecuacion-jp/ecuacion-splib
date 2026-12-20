@@ -53,6 +53,11 @@ public class HomeRedirectController {
       redirectAttributes.addFlashAttribute(SplibWebConstants.KEY_GLOBAL_ERRORS, globalErrors);
     }
 
+    Object globalWarnings = model.getAttribute(SplibWebConstants.KEY_GLOBAL_WARNINGS);
+    if (globalWarnings != null) {
+      redirectAttributes.addFlashAttribute(SplibWebConstants.KEY_GLOBAL_WARNINGS, globalWarnings);
+    }
+
     return "redirect:/public/showMarkdown/page?id=home&lang=" + lang;
   }
 }
