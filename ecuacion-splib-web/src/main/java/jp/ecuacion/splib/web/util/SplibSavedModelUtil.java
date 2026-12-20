@@ -62,6 +62,7 @@ public class SplibSavedModelUtil {
     modelMap.remove(SplibWebConstants.KEY_GLOBAL_ERRORS);
 
     if (!takeOverMessages) {
+      modelMap.remove(SplibWebConstants.KEY_GLOBAL_WARNINGS);
       modelMap.remove(SplibWebConstants.KEY_WARN_MESSAGE);
       modelMap.remove(SplibWebConstants.KEY_NEEDS_SUCCESS_MESSAGE);
       modelMap.entrySet()
