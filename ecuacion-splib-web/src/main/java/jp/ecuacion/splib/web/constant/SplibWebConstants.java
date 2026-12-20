@@ -34,6 +34,15 @@ public class SplibWebConstants {
   /** Model attribute key holding aggregated global errors collected from all BindingResults. */
   public static final String KEY_GLOBAL_ERRORS = "globalErrors";
 
+  /**
+   * Model attribute key holding warning messages shown at the top of the page.
+   *
+   * <p>Used when a procedure completed but something needs the user's attention.
+   *     Unlike {@link #KEY_WARN_MESSAGE}, no confirmation is required.
+   *     See {@link jp.ecuacion.splib.web.util.SplibGlobalMessageUtil#addWarning}.</p>
+   */
+  public static final String KEY_GLOBAL_WARNINGS = "globalWarnings";
+
   /** Model attribute key holding the warning message that requires user confirmation. */
   public static final String KEY_WARN_MESSAGE = "warnMessage";
 

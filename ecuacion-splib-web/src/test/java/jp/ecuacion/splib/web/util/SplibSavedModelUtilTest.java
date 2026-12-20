@@ -76,6 +76,7 @@ class SplibSavedModelUtilTest {
     Model model = new ExtendedModelMap();
     model.addAttribute(SplibWebConstants.KEY_WARN_MESSAGE, "warn");
     model.addAttribute(SplibWebConstants.KEY_NEEDS_SUCCESS_MESSAGE, true);
+    model.addAttribute(SplibWebConstants.KEY_GLOBAL_WARNINGS, List.of("warning"));
     model.addAttribute("someForm", "formValue");
 
     RedirectAttributesModelMap redirectAttributes = new RedirectAttributesModelMap();
@@ -87,6 +88,7 @@ class SplibSavedModelUtilTest {
             .get(SplibWebConstants.KEY_SAVED_MODEL);
     assertThat(snapshot).doesNotContainKey(SplibWebConstants.KEY_WARN_MESSAGE);
     assertThat(snapshot).doesNotContainKey(SplibWebConstants.KEY_NEEDS_SUCCESS_MESSAGE);
+    assertThat(snapshot).doesNotContainKey(SplibWebConstants.KEY_GLOBAL_WARNINGS);
     assertThat(snapshot).containsEntry("someForm", "formValue");
   }
 }
