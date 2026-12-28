@@ -142,13 +142,20 @@ public abstract class SplibEditController<F extends SplibEditForm, S extends Spl
       throws Exception {
     prepare(model, loginUser, form);
 
-    // Do not re-fetch data if there was an error at the redirect source.
+    // Do not re-fetch data if there was an error or a warning at the redirect source,
+    // since it replaces the values the user input with the ones in the data store.
+    // A warning is not in BindingResult, so it needs to be checked separately.
     BindingResult bindingResult = (BindingResult) model.getAttribute(
         BindingResult.MODEL_KEY_PREFIX + StringUtils.uncapitalize(form.getClass().getSimpleName()));
+    boolean hasErrors = bindingResult != null && bindingResult.hasErrors();
+    boolean hasWarning = model.containsAttribute(SplibWebConstants.KEY_WARN_MESSAGE);
 
-    if (bindingResult == null || !bindingResult.hasErrors()) {
+    if (!hasErrors) {
       form.setIsInsert(isInsert);
-      getService().page(form, loginUser);
+
+      if (!hasWarning) {
+        getService().page(form, loginUser);
+      }
     }
 
     getService().prepareForm(form, loginUser);
