@@ -92,7 +92,7 @@ import org.springframework.security.web.context.RequestAttributeSecurityContextR
  *     {@value #DEFAULT_WINDOW_MINUTES}) is rejected with 401 without checking the password, until
  *     the window passes. A successful authentication doesn't clear the count. The IP is
  *     {@code getRemoteAddr()}: behind a reverse proxy, use
- *     {@code server.forward-headers-strategy=native}. The IPs are counted by
+ *     {@code server.request.header.forwarded.strategy=web-server}. The IPs are counted by
  *     {@link SplibAttemptLimiter}: when too many IPs are failing in a short time, the IPs not
  *     counted yet are also rejected until the window passes.</p>
  */

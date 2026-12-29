@@ -36,24 +36,24 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  *
  * <p><strong>Secure cookie attribute / reverse proxy TLS termination.</strong> This class does
  *     not set {@code server.servlet.session.cookie.secure=true}, nor register a
- *     {@code ForwardedHeaderFilter} (or enable {@code server.forward-headers-strategy}). In the
- *     common deployment where TLS is terminated at a reverse proxy and the application itself
- *     only ever sees plain HTTP from that proxy, leaving both unset means the session cookie is
+ *     {@code ForwardedHeaderFilter} (or enable {@code server.request.header.forwarded.strategy}).
+ *     In the common deployment where TLS is terminated at a reverse proxy and the application
+ *     itself only ever sees plain HTTP from that proxy, leaving both unset means the session cookie is
  *     issued without the {@code Secure} attribute (so it could be sent over a plaintext
  *     connection if one is ever reached), and {@code HttpServletRequest#isSecure()} / redirect
  *     URL generation see the connection as insecure even though the original client request was
  *     HTTPS. If your application is deployed behind such a proxy, set both
  *     {@code server.servlet.session.cookie.secure=true} and
- *     {@code server.forward-headers-strategy=native} yourself — the proxy must also be
- *     configured to set the {@code X-Forwarded-Proto} header (or equivalent) for the latter to
+ *     {@code server.request.header.forwarded.strategy=web-server} yourself — the proxy must also
+ *     be configured to set the {@code X-Forwarded-Proto} header (or equivalent) for the latter to
  *     have any effect. The address recorded in the audit log
  *     ({@code jp.ecuacion.splib.webmvc.audit}) is {@code HttpServletRequest#getRemoteAddr()} too,
- *     so without {@code server.forward-headers-strategy} it is the proxy's address, not the
- *     client's.</p>
+ *     so without {@code server.request.header.forwarded.strategy} it is the proxy's address,
+ *     not the client's.</p>
  *
- * <p>Use {@code native} (Tomcat's {@code RemoteIpValve}), not {@code framework}
- *     ({@code ForwardedHeaderFilter}). {@code native} trusts {@code X-Forwarded-*} only from the
- *     internal proxies ({@code server.tomcat.remoteip.internal-proxies}) and takes the client
+ * <p>Use {@code web-server} (Tomcat's {@code RemoteIpValve}), not {@code framework}
+ *     ({@code ForwardedHeaderFilter}). {@code web-server} trusts {@code X-Forwarded-*} only from
+ *     the internal proxies ({@code server.tomcat.remoteip.internal-proxies}) and takes the client
  *     address from the right of {@code X-Forwarded-For}. {@code framework} takes the left-most
  *     address from any caller, which the client can choose when the proxy appends to the header
  *     (like nginx's {@code $proxy_add_x_forwarded_for}), so the address recorded in the audit
