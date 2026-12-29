@@ -128,6 +128,9 @@ public class SplibOauth2Config {
    * @param requestFactory requestFactory
    * @return JwtDecoderFactory
    */
+  // RestTemplate is still needed (see SplibOauth2JwtDecoderFactory):
+  // https://github.com/spring-projects/spring-security/issues/19027
+  @SuppressWarnings("removal")
   @Bean
   JwtDecoderFactory<ClientRegistration> splibOauth2JwtDecoderFactory(
       @Qualifier(SplibHttpClientConfig.BEAN_NAME_REQUEST_FACTORY)
