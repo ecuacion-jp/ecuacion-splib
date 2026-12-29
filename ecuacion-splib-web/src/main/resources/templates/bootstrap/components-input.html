@@ -45,7 +45,7 @@
 			- componentType	arbitrary	speciifes the kind of the component. Used to change the look or action by its type.
 			                            'switch' is used in the fragment for now.
 			- readOnly		arbitrary	specifies whether the component is read-only.			                            
-			- cell			arbitrary	shows the component in a table cell: no column div ('col-...'), no label and no margin.
+			- cell			arbitrary	shows the component in a table cell: no column div ('col-...') and no label.
 									Used in the cells of rowAddableTable in components-edit.html.
 	*/-->
 	<!--/* external variables:
@@ -86,9 +86,8 @@
 							widthValue=${#optUtil.getValueOrElse(options, 'width', '')},
 							widthNumber=${#optUtil.hasKey(options, 'width') ? (widthValue == 'full' ? '12' : (widthValue == 'half' ? '6' : widthValue)) : ''}">
 
-						<div th:id="${componentId}" class="" th:classappend="${#optUtil.hasKey(options, 'cell')} ? ${mtClass + ' ' + mbClass} : (${widthNumber == '' ? 'col-xl-3 col-lg-4 col-md-6' : 'col-md-' + widthNumber} + ' '
-								+ ${mtClass} + ' ' + ${mbClass == '' ? 'mb-4' : mbClass} + ' layout-item-input')
-						">
+						<div th:id="${componentId}" class="" th:classappend="${#optUtil.hasKey(options, 'cell')} ? '' : (${widthNumber == '' ? 'col-xl-3 col-lg-4 col-md-6' : 'col-md-' + widthNumber}
+								+ ' layout-item-input')">
 
 							<!--/* label */-->
 							<th:block th:if="${needsLabel and !#optUtil.hasKey(options, 'cell')}">

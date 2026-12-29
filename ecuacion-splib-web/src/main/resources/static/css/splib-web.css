@@ -48,7 +48,8 @@
 	gap: 1rem;
 }
 
-/* components inside it have no outer margin of their own (including the ones from Bootstrap like '.table') */
+/* The components have no outer margin of their own. This clears the ones from Bootstrap (like '.table' and 'p')
+   and the ones written in the pages (like 'mt-3'). */
 .layout-stack > * {
 	margin-top: 0 !important;
 	margin-bottom: 0 !important;
@@ -100,14 +101,10 @@
 	margin-top: 1rem !important;
 }
 
-/* divider (horizontalLine): 1.5rem above and below in total. The margins of the <hr> inside are replaced with it. */
+/* divider (horizontalLine): 1.5rem above and below in total */
 .layout-stack > .layout-item-divider {
 	margin-top: .5rem !important;
 	margin-bottom: .5rem !important;
-}
-
-.layout-stack > .layout-item-divider > hr {
-	margin: 0 !important;
 }
 
 /* continued: shown right after the previous component without any space, as a part of it.
@@ -145,13 +142,9 @@
 }
 
 /* a row (Bootstrap grid) of inputs inside a layout-stack: the gap between the lines of the row.
-   The margins of the inputs are replaced with it. Don't add 'gy-*' to the row. */
+   Don't add 'gy-*' to the row. */
 .layout-stack > .row {
 	row-gap: 1.5rem;
-}
-
-.layout-stack > .row > .layout-item-input {
-	margin-bottom: 0 !important;
 }
 
 /* layout-cluster: lines up small components like buttons horizontally, wrapping when the width is not enough. */

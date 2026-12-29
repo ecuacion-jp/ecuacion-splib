@@ -31,13 +31,10 @@
 			<th th:replace="~{bootstrap/components-input :: inputText('libVersion', 'width=full,readonly')}"></th>
 			<th th:replace="~{bootstrap/components-input :: inputText('utilsVersion', 'width=full,readonly')}"></th>
 		</div>
-		<div class="row mt-3">
-			<div class="col-md-12 mb-4">
-				<div th:replace="~{bootstrap/components-input :: submitButton('clearPropertiesCache', 'Clear properties file cache', 'classappend=w-100')}"></div>
-				<br>
-				<br>
-				<div th:replace="~{bootstrap/components-input :: submitButton('systemError', 'Cause a system error (for testing)', 'classappend=w-100')}"></div>
-			</div>
+		<!--/* full-width buttons, stacked vertically */-->
+		<div class="layout-stack layout-item-buttons">
+			<div th:replace="~{bootstrap/components-input :: submitButton('clearPropertiesCache', 'Clear properties file cache', 'classappend=w-100')}"></div>
+			<div th:replace="~{bootstrap/components-input :: submitButton('systemError', 'Cause a system error (for testing)', 'classappend=w-100')}"></div>
 		</div>
 	</div>
 </body>
