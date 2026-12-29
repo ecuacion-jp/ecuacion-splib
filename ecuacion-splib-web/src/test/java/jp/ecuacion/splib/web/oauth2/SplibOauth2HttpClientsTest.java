@@ -111,6 +111,9 @@ class SplibOauth2HttpClientsTest {
             .isEqualTo("invalid_grant"));
   }
 
+  // RestOperations is still needed (see SplibOauth2HttpClients):
+  // https://github.com/spring-projects/spring-security/issues/19027
+  @SuppressWarnings("removal")
   @Test
   @DisplayName("the UserInfo client converts an error response to the OAuth2 error")
   void userInfoError() throws Exception {

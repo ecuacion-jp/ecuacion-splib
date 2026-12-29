@@ -15,6 +15,7 @@
  */
 package jp.ecuacion.splib.web.oauth2;
 
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.converter.FormHttpMessageConverter;
 import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
@@ -40,11 +41,15 @@ public final class SplibOauth2HttpClients {
    * @return RestClient
    */
   public static RestClient forTokenEndpoint(ClientHttpRequestFactory requestFactory) {
+    OAuth2ErrorResponseErrorHandler errorHandler = new OAuth2ErrorResponseErrorHandler();
+
     return RestClient.builder().requestFactory(requestFactory)
         .configureMessageConverters(converters -> {
           converters.addCustomConverter(new FormHttpMessageConverter());
           converters.addCustomConverter(new OAuth2AccessTokenResponseHttpMessageConverter());
-        }).defaultStatusHandler(new OAuth2ErrorResponseErrorHandler()).build();
+        }).defaultStatusHandler(HttpStatusCode::isError, (request, response) -> errorHandler
+            .handleError(request.getURI(), request.getMethod(), response))
+        .build();
   }
 
   /**
@@ -53,6 +58,10 @@ public final class SplibOauth2HttpClients {
    * @param requestFactory requestFactory
    * @return RestOperations
    */
+  // DefaultOAuth2UserService accepts only RestOperations, which is deprecated for removal.
+  // Move to RestClient when it's supported:
+  // https://github.com/spring-projects/spring-security/issues/19027
+  @SuppressWarnings("removal")
   public static RestOperations forUserInfoEndpoint(ClientHttpRequestFactory requestFactory) {
     RestTemplate restTemplate = new RestTemplate(requestFactory);
     restTemplate.setErrorHandler(new OAuth2ErrorResponseErrorHandler());

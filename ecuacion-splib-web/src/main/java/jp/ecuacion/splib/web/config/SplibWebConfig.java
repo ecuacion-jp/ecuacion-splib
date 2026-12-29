@@ -38,8 +38,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  *     not set {@code server.servlet.session.cookie.secure=true}, nor register a
  *     {@code ForwardedHeaderFilter} (or enable {@code server.request.header.forwarded.strategy}).
  *     In the common deployment where TLS is terminated at a reverse proxy and the application
- *     itself only ever sees plain HTTP from that proxy, leaving both unset means the session cookie is
- *     issued without the {@code Secure} attribute (so it could be sent over a plaintext
+ *     itself only ever sees plain HTTP from that proxy, leaving both unset means the session
+ *     cookie is issued without the {@code Secure} attribute (so it could be sent over a plaintext
  *     connection if one is ever reached), and {@code HttpServletRequest#isSecure()} / redirect
  *     URL generation see the connection as insecure even though the original client request was
  *     HTTPS. If your application is deployed behind such a proxy, set both
