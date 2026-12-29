@@ -15,9 +15,13 @@
  */
 package jp.ecuacion.splib.core.autoconfigure;
 
+import java.util.List;
 import jp.ecuacion.lib.core.util.PropertiesFileUtil;
+import org.jspecify.annotations.NonNull;
 import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.env.ConfigurableEnvironment;
 
 /**
@@ -95,8 +99,12 @@ public class EcuacionLibEnvironmentPostProcessor implements EnvironmentPostProce
       SpringApplication application) {
     PropertiesFileUtil.setApplicationResolver(environment::getProperty);
 
-    String baseNames = environment.getProperty("spring.messages.basename", "messages");
-    for (String baseName : baseNames.split(",", -1)) {
+    // Bound as a list in the same way as Spring Boot, so that a YAML list
+    // (spring.messages.basename[0], ...) is read as well as a comma-separated value.
+    List<@NonNull String> baseNames = Binder.get(environment)
+        .bind("spring.messages.basename", Bindable.listOf(String.class))
+        .orElseGet(() -> List.of("messages"));
+    for (String baseName : baseNames) {
       registerMessagesBaseName(baseName.trim());
     }
   }
