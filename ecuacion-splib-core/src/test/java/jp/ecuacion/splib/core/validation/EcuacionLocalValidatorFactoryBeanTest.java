@@ -18,10 +18,13 @@ package jp.ecuacion.splib.core.validation;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.validation.ConstraintViolation;
+import jakarta.validation.constraints.NotBlank;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
+import jp.ecuacion.lib.validation.constraints.AnyNotEmpty;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -31,6 +34,7 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
+import org.springframework.validation.Errors;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
 
@@ -53,6 +57,11 @@ class EcuacionLocalValidatorFactoryBeanTest {
   @AfterEach
   void resetLocale() {
     LocaleContextHolder.resetLocaleContext();
+  }
+
+  /** Is a form with a constraint linked to two items. */
+  @AnyNotEmpty(propertyPath = {"mail", "phone"})
+  record ContactForm(String mail, String phone) {
   }
 
   private static BindingResult validate(Object form, String objectName,
@@ -132,6 +141,8 @@ class EcuacionLocalValidatorFactoryBeanTest {
           .getAnnotation().annotationType().getSimpleName()).isEqualTo("LessThan");
       assertThat(error.getCodes()).contains("LessThan.bookingForm.checkIn", "LessThan");
       assertThat(error.getArguments()).isNull();
+      assertThat(error.getRejectedValue()).isEqualTo(LocalDate.of(2026, 3, 10));
+      assertThat(error.isBindingFailure()).isFalse();
     }
 
     @Test
@@ -159,6 +170,126 @@ class EcuacionLocalValidatorFactoryBeanTest {
       assertThat(fieldErrors(br)).containsExactly("checkIn: type mismatch",
           "companyName: " + NOT_EMPTY_WHEN_MESSAGE);
       assertThat(br.getGlobalErrors()).isEmpty();
+    }
+  }
+
+  @Nested
+  @DisplayName("violation linked to more than one item (@AnyNotEmpty)")
+  class LinkedToMultipleItems {
+
+    private static final ContactForm FORM = new ContactForm("", "");
+
+    private static BindingResult validateWithBindingFailure(String... failedFields) {
+      BindingResult br = new BeanPropertyBindingResult(FORM, "contactForm");
+      for (String field : failedFields) {
+        br.addError(new FieldError("contactForm", field, "abc", true,
+            new String[] {"typeMismatch"}, null, "type mismatch"));
+      }
+      try (EcuacionLocalValidatorFactoryBean validator = new EcuacionLocalValidatorFactoryBean()) {
+        validator.setAddFieldErrorMessagesToGlobalErrors(true);
+        validator.afterPropertiesSet();
+        validator.validate(FORM, br);
+      }
+      return br;
+    }
+
+    @Test
+    @DisplayName("a field error on each item, and only one global error")
+    void eachItem() {
+      BindingResult br = validateWithBindingFailure();
+
+      assertThat(br.getFieldErrors()).extracting(FieldError::getField)
+          .containsExactlyInAnyOrder("mail", "phone");
+      assertThat(br.getGlobalErrors()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("one of the items failed to be bound: a field error only on the other")
+    void oneFailedToBeBound() {
+      BindingResult br = validateWithBindingFailure("mail");
+
+      assertThat(br.getFieldErrors("mail")).singleElement()
+          .extracting(FieldError::getDefaultMessage).isEqualTo("type mismatch");
+      assertThat(br.getFieldErrors("phone")).hasSize(1);
+      assertThat(br.getGlobalErrors()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("all the items failed to be bound: neither field errors nor global errors")
+    void allFailedToBeBound() {
+      BindingResult br = validateWithBindingFailure("mail", "phone");
+
+      assertThat(br.getFieldErrors()).extracting(FieldError::getDefaultMessage)
+          .containsExactly("type mismatch", "type mismatch");
+      assertThat(br.getGlobalErrors()).isEmpty();
+    }
+  }
+
+  @Nested
+  @DisplayName("Errors other than BindingResult (validateObject())")
+  class NotBindingResult {
+
+    private static Errors validateObject(Object target) {
+      try (EcuacionLocalValidatorFactoryBean validator = new EcuacionLocalValidatorFactoryBean()) {
+        validator.setAddFieldErrorMessagesToGlobalErrors(true);
+        validator.afterPropertiesSet();
+        return validator.validateObject(target);
+      }
+    }
+
+    @Test
+    @DisplayName("field errors and global errors are registered with the same messages")
+    void linkedToItems() {
+      BookingForm form = BookingForm.valid();
+      form.setCheckIn(LocalDate.of(2026, 3, 11));
+      Errors errors = validateObject(form);
+
+      assertThat(errors.getFieldErrors()).singleElement().satisfies(e -> {
+        assertThat(e.getField()).isEqualTo("checkIn");
+        assertThat(e.getCode()).isEqualTo("LessThan");
+        assertThat(e.getDefaultMessage()).isEqualTo(LESS_THAN_MESSAGE);
+      });
+      assertThat(errors.getGlobalErrors()).singleElement()
+          .extracting(ObjectError::getDefaultMessage)
+          .isEqualTo(LESS_THAN_MESSAGE_WITH_ITEM_NAMES);
+    }
+
+    @Test
+    @DisplayName("violation not linked to any item: a global error")
+    void notLinkedToItems() {
+      assertThat(validateObject(new AlwaysInvalidForm()).getGlobalErrors()).singleElement()
+          .extracting(ObjectError::getDefaultMessage).isEqualTo("always invalid");
+    }
+  }
+
+  @Nested
+  @DisplayName("violation of a method parameter which cannot be rooted at the target")
+  class NotRootedAtTarget {
+
+    /** Is a class with a constraint on a parameter. */
+    static class Service {
+
+      @SuppressWarnings("unused")
+      void register(@NotBlank String note) {}
+    }
+
+    @Test
+    @DisplayName("registered in the same way as Spring's standard validator")
+    void sameAsSpring() throws NoSuchMethodException {
+      try (EcuacionLocalValidatorFactoryBean validator = new EcuacionLocalValidatorFactoryBean()) {
+        validator.afterPropertiesSet();
+        Object service = new Service();
+        Set<ConstraintViolation<Object>> violations = validator.forExecutables()
+            .validateParameters(service,
+                Service.class.getDeclaredMethod("register", String.class), new Object[] {""});
+        BindingResult br = new BeanPropertyBindingResult(BookingForm.valid(), "bookingForm");
+        validator.processConstraintViolations(violations, br);
+
+        assertThat(br.getAllErrors()).singleElement().satisfies(e -> {
+          assertThat(e.getCode()).isEqualTo("NotBlank");
+          assertThat(e.contains(ConstraintViolation.class)).isTrue();
+        });
+      }
     }
   }
 
