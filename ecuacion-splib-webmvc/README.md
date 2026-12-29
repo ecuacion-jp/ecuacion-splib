@@ -1,5 +1,10 @@
 # ecuacion-splib-webmvc
 
+> [!WARNING]
+> This module is **pre-release** and under development, regardless of its version number: breaking changes
+> may be made in any release, including minor and patch releases.
+> See [Pre-release Modules](https://github.com/ecuacion-jp/ecuacion-splib#pre-release-modules).
+
 ## What is it?
 
 `ecuacion-splib-webmvc` is a `spring boot` based library holding Spring MVC (servlet) logic
@@ -20,10 +25,10 @@ See [ecuacion-references-splib](https://references.ecuacion.jp/ecuacion-referenc
 ### Automatically Loaded Libraries
 
 - `jp.ecuacion.splib:ecuacion-splib-core`
+- `jp.ecuacion.splib:ecuacion-validation-spring-boot-starter`
 
 (modules depending on `ecuacion-splib-core`)
 - `jp.ecuacion.lib:ecuacion-lib-core`
-- `jp.ecuacion.splib:ecuacion-validation-spring-boot-starter`
 
 ### Manual Load Needed Libraries
 
@@ -36,7 +41,7 @@ See [ecuacion-references-splib](https://references.ecuacion.jp/ecuacion-referenc
 - `org.springframework.boot:spring-boot-starter-webmvc`
 - `org.springframework.boot:spring-boot-starter-security`
 
-(modules depending on `ecuacion-splib-core`)
+(modules depending on `ecuacion-validation-spring-boot-starter`)
 - `org.springframework.boot:spring-boot-starter-validation`
 
 (modules depending on `ecuacion-lib-core`)

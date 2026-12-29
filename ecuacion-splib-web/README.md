@@ -1,5 +1,10 @@
 # ecuacion-splib-web
 
+> [!WARNING]
+> This module is **pre-release** and under development, regardless of its version number: breaking changes
+> may be made in any release, including minor and patch releases.
+> See [Pre-release Modules](https://github.com/ecuacion-jp/ecuacion-splib#pre-release-modules).
+
 ## What is it?
 
 `ecuacion-splib-web` is a `spring boot` based web related libraries.
@@ -70,12 +75,12 @@ public class HomeService extends SplibGeneral1FormService<HomeForm> {
 ### Automatically Loaded Libraries
 
 - `jp.ecuacion.splib:ecuacion-splib-core`
-
-(modules depending on `ecuacion-splib-core`)
-- `jp.ecuacion.lib:ecuacion-lib-core`
 - `jp.ecuacion.splib:ecuacion-validation-spring-boot-starter`
   (forms are validated with its validator, which replaces Spring Boot's `defaultValidator`,
   so `@Valid` in your own controllers also gets the messages of ecuacion)
+
+(modules depending on `ecuacion-splib-core`)
+- `jp.ecuacion.lib:ecuacion-lib-core`
 
 ### Manual Load Needed Libraries
 
@@ -92,7 +97,7 @@ public class HomeService extends SplibGeneral1FormService<HomeForm> {
 - `nz.net.ultraq.thymeleaf:thymeleaf-layout-dialect`
 - `org.thymeleaf.extras:thymeleaf-extras-springsecurity6`
 
-(modules depending on `ecuacion-splib-core`)
+(modules depending on `ecuacion-validation-spring-boot-starter`)
 - `org.springframework.boot:spring-boot-starter-validation`
 
 (modules depending on `ecuacion-lib-core`)
