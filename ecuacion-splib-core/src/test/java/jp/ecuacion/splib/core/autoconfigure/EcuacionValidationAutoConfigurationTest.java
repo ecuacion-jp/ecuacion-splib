@@ -17,9 +17,17 @@ package jp.ecuacion.splib.core.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import jakarta.validation.Constraint;
+import jakarta.validation.ConstraintValidator;
+import jakarta.validation.ConstraintValidatorContext;
+import jakarta.validation.Payload;
 import jakarta.validation.Valid;
 import jakarta.validation.Validator;
 import jakarta.validation.constraints.NotEmpty;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
@@ -28,18 +36,24 @@ import jp.ecuacion.lib.validation.constraints.NotEmptyWhen;
 import jp.ecuacion.splib.core.validation.EcuacionLocalValidatorFactoryBean;
 import jp.ecuacion.splib.core.validation.ErrorOrder;
 import jp.ecuacion.splib.core.validation.ErrorOrderForm;
+import jp.ecuacion.splib.core.validation.internal.ValidationSettings;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
+import org.springframework.boot.validation.autoconfigure.ValidationConfigurationCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
@@ -213,6 +227,103 @@ class EcuacionValidationAutoConfigurationTest {
               .isEqualTo("'Gift message' in element 2 of 'Order lines' must not be empty when "
                   + "'Gift wrapping' in element 2 of 'Order lines' is true.");
         });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"none", "NONE", " None "})
+  @DisplayName("error-order: neither the case nor the surrounding spaces matter")
+  void errorOrderNotCaseSensitive(String value) {
+    MockEnvironment environment = new MockEnvironment()
+        .withProperty(EcuacionValidationAutoConfiguration.PROP_KEY_ERROR_ORDER, value);
+
+    assertThat(ValidationSettings.of(environment).errorOrder()).isEqualTo(ErrorOrder.NONE);
+  }
+
+  @Test
+  @DisplayName("error-order with an unknown value: the application fails to start")
+  void errorOrderUnknown() {
+    runner.withPropertyValues(EcuacionValidationAutoConfiguration.PROP_KEY_ERROR_ORDER + "=abc")
+        .run(context -> assertThat(context).getFailure()
+            .hasRootCauseInstanceOf(IllegalArgumentException.class)
+            .rootCause().hasMessageContaining("ABC"));
+  }
+
+  @Test
+  @DisplayName("no provider of Jakarta Validation on the classpath: not registered")
+  void validationProviderMissing() {
+    runner.withClassLoader(new FilteredClassLoader(
+        new ClassPathResource("META-INF/services/jakarta.validation.spi.ValidationProvider")))
+        .run(context -> assertThat(context)
+            .doesNotHaveBean(EcuacionLocalValidatorFactoryBean.class));
+  }
+
+  @Test
+  @DisplayName("ValidationConfigurationCustomizer beans are applied")
+  void customizersApplied() {
+    runner.withBean(ValidationConfigurationCustomizer.class,
+        () -> configuration -> configuration.addProperty("hibernate.validator.fail_fast", "true"))
+        .run(context -> {
+          Order order = new Order(List.of(new OrderLine("", false, null),
+              new OrderLine("", false, null)));
+
+          assertThat(context.getBean(Validator.class).validate(order)).hasSize(1);
+        });
+  }
+
+  @Test
+  @DisplayName("Spring beans are injected to the application's ConstraintValidator")
+  void beansInjectedToConstraintValidator() {
+    runner.withBean(StockChecker.class, () -> new StockChecker("A-1")).run(context -> {
+      EcuacionLocalValidatorFactoryBean validator =
+          context.getBean(EcuacionLocalValidatorFactoryBean.class);
+
+      assertThat(validator.validateObject(new Item("A-1")).hasErrors()).isFalse();
+      assertThat(validator.validateObject(new Item("B-2")).getFieldErrors()).singleElement()
+          .extracting(FieldError::getDefaultMessage).isEqualTo("out of stock");
+    });
+  }
+
+  /** Is a bean used by {@link InStockValidator}. */
+  record StockChecker(String codeInStock) {
+  }
+
+  /** Has a constraint whose validator uses a Spring bean. */
+  record Item(@InStock String code) {
+  }
+
+  /** Is a constraint whose validator uses a Spring bean. */
+  @Target(ElementType.FIELD)
+  @Retention(RetentionPolicy.RUNTIME)
+  @Constraint(validatedBy = InStockValidator.class)
+  @interface InStock {
+
+    /** Returns the message. */
+    String message() default "out of stock";
+
+    /** Returns the groups. */
+    Class<?>[] groups() default {};
+
+    /** Returns the payload. */
+    Class<? extends Payload>[] payload() default {};
+  }
+
+  /** Is a validator with a Spring bean injected. */
+  static class InStockValidator implements ConstraintValidator<InStock, String> {
+
+    private final StockChecker checker;
+
+    InStockValidator(StockChecker checker) {
+      this.checker = checker;
+    }
+
+    /*
+     * The parameters are @Nullable to override the unannotated method
+     * without Eclipse null analysis errors.
+     */
+    @Override
+    public boolean isValid(@Nullable String value, @Nullable ConstraintValidatorContext context) {
+      return checker.codeInStock().equals(value);
+    }
   }
 
   /** Defines the application's own validator. */
