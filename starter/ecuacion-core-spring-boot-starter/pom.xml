@@ -49,6 +49,28 @@
 			<groupId>jp.ecuacion.lib</groupId>
 			<artifactId>ecuacion-lib-core</artifactId>
 		</dependency>
+		<!-- Jakarta EL, which ecuacion-lib-core has as a provided dependency and needs at startup.
+			The same implementation as spring-boot-starter-validation is used. -->
+		<dependency>
+			<groupId>org.apache.tomcat.embed</groupId>
+			<artifactId>tomcat-embed-el</artifactId>
+		</dependency>
 
 	</dependencies>
+
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<!-- Applications don't get devtools (optional) from the starter. With it, an
+						application without a web server fails to start. -->
+					<classpathDependencyExcludes>
+						<classpathDependencyExclude>org.springframework.boot:spring-boot-devtools</classpathDependencyExclude>
+					</classpathDependencyExcludes>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
 </project>
