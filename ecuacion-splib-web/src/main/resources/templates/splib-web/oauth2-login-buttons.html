@@ -9,7 +9,7 @@
     <div th:replace="~{splib-web/oauth2-login-buttons :: oauth2LoginButtons}"></div>
 
   To show only some of the providers, use the fragment for each button instead:
-    <div class="mt-4 d-flex flex-column gap-2">
+    <div class="d-flex flex-column gap-2">
       <div th:replace="~{splib-web/oauth2-login-buttons :: googleLoginButton}"></div>
       <div th:replace="~{splib-web/oauth2-login-buttons :: appleLoginButton}"></div>
     </div>
@@ -18,7 +18,7 @@
   (jp.ecuacion.splib.web.oauth2Login.button.google / .apple), which apps can override.
 */-->
 <div th:fragment="oauth2LoginButtons" th:remove="tag">
-  <div class="mt-4 d-flex flex-column gap-2">
+  <div class="d-flex flex-column gap-2">
     <div th:replace="~{splib-web/oauth2-login-buttons :: googleLoginButton}"></div>
     <div th:replace="~{splib-web/oauth2-login-buttons :: appleLoginButton}"></div>
   </div>
