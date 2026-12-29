@@ -261,17 +261,18 @@
 	</div>
 
 	<!--/* box. space enclosed by a frame. */-->
+	<!--/* The title, the message and boxContents are stacked (see 'layoutStack' above), so boxContents don't need to designate margins. */-->
 	<div th:fragment="box(boxContents, title, message, options)" th:remove="tag">
  		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: boxInternal}, ${options})}"></div>
 
 		<th:block th:if="false"><div th:fragment="boxInternal" th:remove="tag">
 			<div class="border mt-3">
-				<div class="m-3">
+				<div class="m-3 layout-stack">
 					<th:block th:if="${!#strings.isEmpty(titleString)}">
-						<div class="fs-4 mb-3" th:text="${titleString}"></div>
+						<div class="fs-4" th:text="${titleString}"></div>
 					</th:block>
 					<th:block th:if="${!#strings.isEmpty(messageString)}">
-						<div class="mb-3" style="white-space: pre-wrap;" th:text="${messageString}"></div>
+						<div class="layout-item-paragraph" style="white-space: pre-wrap;" th:text="${messageString}"></div>
 					</th:block>
 
 					<th:block th:replace="${boxContents}" />
