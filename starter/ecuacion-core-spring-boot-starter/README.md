@@ -40,6 +40,7 @@ of the starter, and the other classes of `ecuacion-splib-core` are pre-release.
 ### Automatically Loaded Libraries
 
 - `org.springframework.boot:spring-boot-starter`
+- `org.apache.tomcat.embed:tomcat-embed-el`
 
 (modules depending on `ecuacion-lib-core`)
 - `org.apache.commons:commons-lang3`
