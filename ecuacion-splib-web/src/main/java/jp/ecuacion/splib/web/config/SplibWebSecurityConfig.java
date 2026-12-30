@@ -15,14 +15,20 @@
  */
 package jp.ecuacion.splib.web.config;
 
+import jakarta.servlet.Filter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import jp.ecuacion.splib.core.bean.AuthorizationBean;
+import jp.ecuacion.splib.web.login.SplibLoginAccountProvider;
 import jp.ecuacion.splib.web.login.SplibLoginAttemptLimit;
+import jp.ecuacion.splib.web.login.SplibLoginSessionCheck;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.security.autoconfigure.web.servlet.PathRequest;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
@@ -32,6 +38,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 
 /**
  * Provides the abstract SecurityConfig class.
@@ -50,6 +58,11 @@ import org.springframework.security.web.SecurityFilterChain;
  *     {@code jp.ecuacion.splib.web.login.attempt-limit.enabled}. See
  *     {@link SplibLoginAttemptLimit}, which is registered as a bean by this class.</p>
  *
+ * <p><strong>Session check.</strong> The sessions whose account has been invalidated or changed
+ *     since the login can be logged out by
+ *     {@code jp.ecuacion.splib.web.login.session-check.enabled}. See
+ *     {@link SplibLoginSessionCheck}, which is registered as a bean by this class.</p>
+ *
  * <p><strong>The admins.</strong> When {@code SplibWebSecurityConfigForAdmin} is also used, the
  *     app's {@code UserDetailsService} must tell the admins from the others by the path of the
  *     request (the login page of the admins is {@code /public/adminLogin/**}), and must not
@@ -64,6 +77,15 @@ public abstract class SplibWebSecurityConfig {
    * Defines the string for the role "ACCOUNT_FULL_ACCESS".
    */
   public static final String ACCOUNT_FULL_ACCESS = "ACCOUNT_FULL_ACCESS";
+
+  /**
+   * The order of the filter of the session check ({@link SplibLoginSessionCheck}), which must be
+   *     after the one of the Spring Security filters.
+   *
+   * <p>If you change {@code spring.security.filter.order}, it must stay after it.</p>
+   */
+  public static final int SESSION_CHECK_FILTER_ORDER =
+      SecurityFilterProperties.DEFAULT_FILTER_ORDER + 1;
 
   private static final String LOGIN_FAILURE_URL = "/public/login/page?error";
 
@@ -81,7 +103,7 @@ public abstract class SplibWebSecurityConfig {
    *     No-login applications should override this via
    *     {@link SplibWebSecurityConfigForNoLogin} which returns {@code false},
    *     causing {@code formLogin} and {@code logout} to be disabled in
-   *     {@link #filterChain(HttpSecurity, SplibLoginAttemptLimit)}.</p>
+   *     {@link #filterChain(HttpSecurity, SplibLoginAttemptLimit, SplibLoginSessionCheck)}.</p>
    *
    * @return {@code true} if login is enabled
    */
@@ -108,6 +130,19 @@ public abstract class SplibWebSecurityConfig {
    * <p>This happens in the case of non-exist url access and csrf token error.</p>
    */
   protected abstract String getAccessDeniedPage();
+
+  /**
+   * Returns the page to redirect to after the session is logged out by the session check
+   *     ({@link SplibLoginSessionCheck}).
+   *
+   * <p>The login page shows the message when it has the parameter
+   *     {@code logoutDoneBecauseAccountChanged}.</p>
+   *
+   * @return the path without the context path
+   */
+  protected String getSessionInvalidatedPage() {
+    return "/public/login/page?logoutDoneBecauseAccountChanged";
+  }
 
   /**
    * Returns the role list of {@code AuthorizationBean}.
@@ -151,6 +186,36 @@ public abstract class SplibWebSecurityConfig {
   }
 
   /**
+   * Provides the session check of the login. See {@link SplibLoginSessionCheck}.
+   *
+   * @param environment environment
+   * @param accountProvider the provider of accounts, implemented by the app
+   * @return the session check
+   */
+  @Bean
+  SplibLoginSessionCheck splibLoginSessionCheck(Environment environment,
+      ObjectProvider<SplibLoginAccountProvider> accountProvider) {
+    return new SplibLoginSessionCheck(environment, accountProvider.getIfAvailable());
+  }
+
+  /**
+   * Registers the filter of the session check, which is enabled only when
+   *     {@code jp.ecuacion.splib.web.login.session-check.enabled} is {@code true}.
+   *
+   * @param sessionCheck sessionCheck
+   * @return the registration of the filter
+   */
+  @Bean
+  FilterRegistrationBean<@NonNull Filter> splibLoginSessionCheckFilter(
+      SplibLoginSessionCheck sessionCheck) {
+    FilterRegistrationBean<@NonNull Filter> registration =
+        new FilterRegistrationBean<>(sessionCheck.createFilter(getSessionInvalidatedPage()));
+    registration.setOrder(SESSION_CHECK_FILTER_ORDER);
+    registration.setEnabled(sessionCheck.isEnabled());
+    return registration;
+  }
+
+  /**
    * Adds security settings to the {@code HttpSecurity} object.
    *
    * <p>Matches {@code anyRequest()} — every path not already claimed by a more specific,
@@ -173,8 +238,8 @@ public abstract class SplibWebSecurityConfig {
    */
   @Order(29)
   @Bean
-  SecurityFilterChain filterChain(HttpSecurity http, SplibLoginAttemptLimit attemptLimit)
-      throws Exception {
+  SecurityFilterChain filterChain(HttpSecurity http, SplibLoginAttemptLimit attemptLimit,
+      SplibLoginSessionCheck sessionCheck) throws Exception {
 
     http.httpBasic(basic -> basic.disable());
 
@@ -183,7 +248,8 @@ public abstract class SplibWebSecurityConfig {
           .loginProcessingUrl("/public/login/action")
           .usernameParameter(SplibLoginAttemptLimit.USERNAME_PARAMETER)
           .passwordParameter("login.password")
-          .successHandler(attemptLimit.createSuccessHandler(getDefaultSuccessUrl()))
+          .successHandler(withSessionCheck(sessionCheck,
+              attemptLimit.createSuccessHandler(getDefaultSuccessUrl())))
           .failureHandler(attemptLimit.createFailureHandler(LOGIN_FAILURE_URL)));
       http.authenticationProvider(attemptLimit.createAuthenticationProvider());
 
@@ -193,7 +259,8 @@ public abstract class SplibWebSecurityConfig {
       http.formLogin(login -> login.loginPage(getLoginNeededPage())
           .loginProcessingUrl("/public/login/action")
           .usernameParameter(SplibLoginAttemptLimit.USERNAME_PARAMETER)
-          .passwordParameter("login.password").defaultSuccessUrl(getDefaultSuccessUrl(), true)
+          .passwordParameter("login.password")
+          .successHandler(withSessionCheck(sessionCheck, createDefaultSuccessHandler()))
           .failureUrl(LOGIN_FAILURE_URL));
 
       configureOauth2Login(http);
@@ -242,6 +309,21 @@ public abstract class SplibWebSecurityConfig {
         .authenticationEntryPoint(getAuthenticationEntryPoint()));
 
     return http.build();
+  }
+
+  /** Is the same as the one of {@code defaultSuccessUrl(url, true)}. */
+  private AuthenticationSuccessHandler createDefaultSuccessHandler() {
+    SavedRequestAwareAuthenticationSuccessHandler handler =
+        new SavedRequestAwareAuthenticationSuccessHandler();
+    handler.setDefaultTargetUrl(getDefaultSuccessUrl());
+    handler.setAlwaysUseDefaultTargetUrl(true);
+    return handler;
+  }
+
+  private static AuthenticationSuccessHandler withSessionCheck(
+      SplibLoginSessionCheck sessionCheck, AuthenticationSuccessHandler handler) {
+    return sessionCheck.isEnabled()
+        ? sessionCheck.createSuccessHandler(handler, LOGIN_FAILURE_URL) : handler;
   }
 
   /**

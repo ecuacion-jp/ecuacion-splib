@@ -20,6 +20,9 @@
  *     ({@code SplibWebSecurityConfigForAdmin}).
  *
  * <p>See {@link jp.ecuacion.splib.web.login.SplibLoginAttemptLimit}.</p>
+ *
+ * <p>It also provides the session check of the login
+ *     ({@link jp.ecuacion.splib.web.login.SplibLoginSessionCheck}).</p>
  */
 @NullMarked
 package jp.ecuacion.splib.web.login;

@@ -16,6 +16,7 @@
 package jp.ecuacion.splib.web.config;
 
 import jp.ecuacion.splib.core.config.SplibHttpClientConfig;
+import jp.ecuacion.splib.web.login.SplibLoginSessionCheck;
 import jp.ecuacion.splib.web.oauth2.SplibAppleClientSecretService;
 import jp.ecuacion.splib.web.oauth2.SplibOauth2AuthFailureHandler;
 import jp.ecuacion.splib.web.oauth2.SplibOauth2AuthSuccessHandler;
@@ -83,19 +84,21 @@ public abstract class SplibOauth2WebSecurityConfig extends SplibWebSecurityConfi
     // Exempt OAuth2 redirect endpoints from CSRF so these POST callbacks are not blocked.
     http.csrf(csrf -> csrf.ignoringRequestMatchers("/login/oauth2/code/*"));
 
+    oauth2SuccessHandler.setDefaultTargetUrl(getDefaultSuccessUrl());
+    oauth2SuccessHandler.setLoginPage(getLoginNeededPage());
+
+    // Obtained here to keep the constructor, which the apps' subclasses call, unchanged.
+    ApplicationContext context = http.getSharedObject(ApplicationContext.class);
+    oauth2SuccessHandler.setSessionCheck(context.getBean(SplibLoginSessionCheck.class));
+    ClientHttpRequestFactory requestFactory =
+        context.getBean(
+            SplibHttpClientConfig.BEAN_NAME_REQUEST_FACTORY, ClientHttpRequestFactory.class);
+
     // Adds response_mode=form_post for Apple, which is required by Apple
     // when the name or email scope is requested.
     SplibOauth2AuthorizationRequestResolver requestResolver =
         new SplibOauth2AuthorizationRequestResolver(
             clientRegistrationRepository, "/oauth2/authorization");
-
-    oauth2SuccessHandler.setDefaultTargetUrl(getDefaultSuccessUrl());
-    oauth2SuccessHandler.setLoginPage(getLoginNeededPage());
-
-    // Obtained here to keep the constructor, which the apps' subclasses call, unchanged.
-    ClientHttpRequestFactory requestFactory =
-        http.getSharedObject(ApplicationContext.class).getBean(
-            SplibHttpClientConfig.BEAN_NAME_REQUEST_FACTORY, ClientHttpRequestFactory.class);
 
     // splib uses OAuth2 only for login and doesn't use the tokens afterwards,
     // so they are kept in the session instead of Spring Boot's default
