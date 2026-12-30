@@ -22,12 +22,10 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -36,6 +34,7 @@ import jp.ecuacion.lib.core.util.PropertiesFileUtil;
 import jp.ecuacion.splib.core.util.SplibAttemptLimiter;
 import jp.ecuacion.splib.core.util.SplibMailUtil;
 import jp.ecuacion.splib.web.login.SplibPasswordFailureLimit;
+import jp.ecuacion.splib.web.util.internal.SessionStampUtil;
 import jp.ecuacion.splib.webmvc.util.SwitchUserUtil;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -809,12 +808,6 @@ public class SplibAdminLoginProtection {
   }
 
   private static String stamp(SplibAdminAccountState state) {
-    try {
-      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-          .digest(state.stampSource().getBytes(StandardCharsets.UTF_8)));
-
-    } catch (NoSuchAlgorithmException ex) {
-      throw new IllegalStateException(ex);
-    }
+    return SessionStampUtil.stamp(state.stampSource());
   }
 }
