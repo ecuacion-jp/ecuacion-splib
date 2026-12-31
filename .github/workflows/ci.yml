@@ -109,6 +109,23 @@ jobs:
             mvn verify -Dwagon.skip=true -Dallure.report.skip=true -Dlicense.skip=true -Djacoco.skip=true -e
           fi
 
+      # The README says that the starters work with any Spring Boot 4 application, so run their tests
+      # on the older minor versions too. The jars built with the current version are installed first,
+      # since they are what applications get. Add the last version when Spring Boot is upgraded to a
+      # new minor version.
+      - name: Test the starters on older Spring Boot versions
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: ecuacion-splib
+        run: |
+          mvn install -DskipTests -Dwagon.skip=true -Dcheckstyle.skip=true -Dspotbugs.skip=true -Dallure.report.skip=true -Dlicense.skip=true -Djacoco.skip=true
+          for boot in 4.0.11 4.1.4; do
+            for starter in ecuacion-core-spring-boot-starter ecuacion-validation-spring-boot-starter; do
+              echo "::group::$starter on Spring Boot $boot"
+              mvn clean test -f starter/compatibility-test -Dstarter="$starter" -Dspring-boot.version="$boot"
+              echo "::endgroup::"
+            done
+          done
+
       - name: Test (windows)
         if: matrix.os == 'windows-latest'
         working-directory: ecuacion-splib
