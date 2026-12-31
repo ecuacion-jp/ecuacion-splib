@@ -84,7 +84,7 @@
 			<div class="layout-item-input" data-splib-row-addable-table th:data-name-prefix="${namePrefix}"
 					th:data-min-rows="${#optUtil.getValueOrElse(options, 'minRows', '')}"
 					th:data-max-rows="${#optUtil.getValueOrElse(options, 'maxRows', '')}">
-				<table class="table">
+				<table class="table" th:classappend="${isTableReadOnly ? 'mb-0' : ''}">
 					<thead>
 						<tr>
 							<th:block th:replace="${headerContents}" />
@@ -112,7 +112,7 @@
 						</tr>
 					</template>
 					<div th:replace="~{bootstrap/components :: scriptButton(${idPrefix + '.splibRowAddButton'}, ${addButtonLabel},
-							'classappend=mb-3,attr=data-splib-row-add|true')}"></div>
+							'attr=data-splib-row-add|true')}"></div>
 				</th:block>
 			</div>
 		</th:block>

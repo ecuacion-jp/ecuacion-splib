@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
+import jp.ecuacion.splib.web.login.SplibLoginSessionCheck;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +38,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.slf4j.LoggerFactory;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
@@ -262,6 +265,28 @@ class SplibOauth2AuthSuccessHandlerTest {
           new SplibOauth2UserInfo("a@example.com", "Taro", "GOOGLE", "sub1").toString());
       assertThat(loggedInPrincipal()).isEqualTo(userDetails());
       assertThat(response.getRedirectedUrl()).isEqualTo(DEFAULT_URL);
+    }
+
+    @Test
+    @DisplayName("records the login to the session check")
+    void recordsLogin() throws Exception {
+      SplibLoginSessionCheck sessionCheck = new SplibLoginSessionCheck(
+          new MockEnvironment()
+              .withProperty(SplibLoginSessionCheck.PROPERTY_SESSION_CHECK_ENABLED, "true"),
+          loginId -> "stamp of " + loginId);
+      SplibOauth2AuthSuccessHandler handler = handler(new FindOrCreateHandler(userDetails()));
+      handler.setSessionCheck(sessionCheck);
+      MockHttpServletRequest request = oauth2CallbackRequest(token("google", "Taro"));
+      handler.onAuthenticationSuccess(request, new MockHttpServletResponse(),
+          token("google", "Taro"));
+
+      MockHttpServletRequest next = new MockHttpServletRequest("GET", "/account/home/page");
+      next.setServletPath("/account/home/page");
+      next.setSession(session);
+      MockFilterChain chain = new MockFilterChain();
+      sessionCheck.createFilter("/public/login/page").doFilter(next,
+          new MockHttpServletResponse(), chain);
+      assertThat(chain.getRequest()).isNotNull();
     }
 
     @Test

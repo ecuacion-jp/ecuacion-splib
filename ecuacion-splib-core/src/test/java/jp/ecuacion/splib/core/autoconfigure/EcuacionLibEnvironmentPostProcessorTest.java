@@ -16,6 +16,7 @@
 package jp.ecuacion.splib.core.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import java.util.Locale;
 import java.util.Map;
@@ -23,6 +24,9 @@ import jp.ecuacion.lib.core.util.PropertiesFileUtil;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
@@ -92,6 +96,44 @@ class EcuacionLibEnvironmentPostProcessorTest {
         .isEqualTo("Message in messages_startertest");
     assertThat(PropertiesFileUtil.getItemName(Locale.ROOT, key))
         .isEqualTo("Item in item_names_startertest");
+  }
+
+  @ParameterizedTest
+  @CsvSource({"item_names_starterkind1, starterTest.kindMessage1, Message 1",
+      "enum_names_starterkind2, starterTest.kindMessage2, Message 2",
+      "messages_with_item_names_starterkind3, starterTest.kindMessage3, Message 3"})
+  @DisplayName("spring.messages.basename: the other kinds of files also register the postfix, "
+      + "so messages_xxx is also read")
+  void baseNameOfEachKind(String baseName, String key, String expected) {
+    assertThat(PropertiesFileUtil.hasMessage(key)).isFalse();
+
+    processor.postProcessEnvironment(environmentWithBaseNames(baseName), new SpringApplication());
+
+    assertThat(PropertiesFileUtil.getMessage(Locale.ROOT, key)).isEqualTo(expected);
+  }
+
+  @Test
+  @DisplayName("spring.messages.basename: a list (like in application.yml) is also read")
+  void baseNameList() {
+    String key = "starterTest.listItem";
+    assertThat(PropertiesFileUtil.getItemName(Locale.ROOT, key)).isEqualTo(key);
+
+    StandardEnvironment environment = new StandardEnvironment();
+    environment.getPropertySources().addFirst(new MapPropertySource("messages",
+        Map.of("spring.messages.basename[0]", "messages",
+            "spring.messages.basename[1]", "i18n/list-messages")));
+    processor.postProcessEnvironment(environment, new SpringApplication());
+
+    assertThat(PropertiesFileUtil.getItemName(Locale.ROOT, key))
+        .isEqualTo("Item in i18n/list-messages");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", " ", ",", "messages,,", "classpath:", "classpath:/messages"})
+  @DisplayName("spring.messages.basename: empty elements and the names always read are ignored")
+  void baseNameIgnored(String baseNames) {
+    assertThatCode(() -> processor.postProcessEnvironment(environmentWithBaseNames(baseNames),
+        new SpringApplication())).doesNotThrowAnyException();
   }
 
   private static StandardEnvironment environmentWithBaseNames(String baseNames) {

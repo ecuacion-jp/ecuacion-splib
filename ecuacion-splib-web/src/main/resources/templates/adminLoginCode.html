@@ -38,7 +38,7 @@
 
 	<!--/* to give up (outside the form of the page) */-->
 	<div layout:fragment="bottom-space" th:remove="tag">
-		<form method="post" th:action="@{/public/adminLogout}" class="text-center mt-3">
+		<form method="post" th:action="@{/public/adminLogout}" class="text-center">
 			<div th:replace="~{bootstrap/components-input :: submitButton('logout', 'jp.ecuacion.splib.web.adminLoginCode.button.logout', '')}"></div>
 		</form>
 	</div>

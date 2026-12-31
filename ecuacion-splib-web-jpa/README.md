@@ -1,5 +1,10 @@
 # ecuacion-splib-web-jpa
 
+> [!WARNING]
+> This module is **pre-release** and under development, regardless of its version number: breaking changes
+> may be made in any release, including minor and patch releases.
+> See [Pre-release Modules](https://github.com/ecuacion-jp/ecuacion-splib#pre-release-modules).
+
 ## What is it?
 
 `ecuacion-splib-web-jpa` is a `spring boot` based web and JPA related libraries.
@@ -15,10 +20,10 @@ It is designed to release created war into `tomcat`.
 
 (modules depending on `ecuacion-splib-web`)
 - `jp.ecuacion.splib:ecuacion-splib-core`
+- `jp.ecuacion.splib:ecuacion-validation-spring-boot-starter`
 
 (modules depending on `ecuacion-splib-core`)
 - `jp.ecuacion.lib:ecuacion-lib-core`
-- `jp.ecuacion.splib:ecuacion-validation-spring-boot-starter`
 
 ### Manual Load Needed Libraries
 
@@ -39,7 +44,7 @@ It is designed to release created war into `tomcat`.
 (modules depending on `ecuacion-splib-jpa`)
 - `org.springframework.boot:spring-boot-starter-data-jpa`
 
-(modules depending on `ecuacion-splib-core`)
+(modules depending on `ecuacion-validation-spring-boot-starter`)
 - `org.springframework.boot:spring-boot-starter-validation`
 
 (modules depending on `ecuacion-lib-core`)

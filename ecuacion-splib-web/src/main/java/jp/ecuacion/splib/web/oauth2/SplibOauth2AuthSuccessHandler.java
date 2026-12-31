@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import jp.ecuacion.lib.core.logging.DetailLogger;
+import jp.ecuacion.splib.web.login.SplibLoginSessionCheck;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -104,6 +105,8 @@ public class SplibOauth2AuthSuccessHandler
 
   private String loginPage = "/public/login/page";
 
+  private @Nullable SplibLoginSessionCheck sessionCheck;
+
   /** The same as Spring Security's default for servlet apps. */
   private final SecurityContextRepository securityContextRepository =
       new DelegatingSecurityContextRepository(new RequestAttributeSecurityContextRepository(),
@@ -137,6 +140,15 @@ public class SplibOauth2AuthSuccessHandler
    */
   public void setLoginPage(String loginPage) {
     this.loginPage = loginPage;
+  }
+
+  /**
+   * Sets the session check, to which the state of the user is recorded at the login.
+   *
+   * @param sessionCheck the session check
+   */
+  public void setSessionCheck(SplibLoginSessionCheck sessionCheck) {
+    this.sessionCheck = sessionCheck;
   }
 
   @Override
@@ -330,6 +342,11 @@ public class SplibOauth2AuthSuccessHandler
     securityContextRepository.saveContext(context, request, response);
 
     userHandler.afterLoginSuccess(request, userDetails);
+
+    SplibLoginSessionCheck check = sessionCheck;
+    if (check != null) {
+      check.recordLogin(request, userDetails.getUsername());
+    }
   }
 
   /**

@@ -1,5 +1,12 @@
 # ecuacion-splib-core
 
+> [!WARNING]
+> This module is **pre-release** and under development, regardless of its version number: breaking changes
+> may be made in any release, including minor and patch releases.
+> The exception is the features used through the starters (`ecuacion-xxx-spring-boot-starter`), described in the
+> [reference documentation](https://ecuacion-jp.github.io/ecuacion-splib/), which are officially released.
+> See [Pre-release Modules](https://github.com/ecuacion-jp/ecuacion-splib#pre-release-modules).
+
 ## What is it?
 
 `ecuacion-splib-core` is a `spring boot` based core libraries.
@@ -9,19 +16,19 @@
 ### Automatically Loaded Libraries
 
 - `jp.ecuacion.lib:ecuacion-lib-core`
-- `jp.ecuacion.splib:ecuacion-validation-spring-boot-starter`
-  (it replaces Spring Boot's `defaultValidator`, so `@Valid` gets the messages of ecuacion,
-  and the modules of ecuacion-splib use its validator and settings)
 
 ### Manual Load Needed Libraries
 
-(none)
+- (If you use the validators of `ecuacion-lib-validation`, add `jp.ecuacion.splib:ecuacion-validation-spring-boot-starter`.
+  It replaces Spring Boot's `defaultValidator`, so `@Valid` gets the messages of ecuacion.
+  The other modules of ecuacion-splib already include it.)
 
 ## Dependent External Libraries
 
 ### Automatically Loaded Libraries
 
-- `org.springframework.boot:spring-boot-starter-validation`
+- `org.springframework.boot:spring-boot-starter`
+- `org.springframework.security:spring-security-crypto`
 
 (modules depending on `ecuacion-lib-core`)
 - `org.apache.commons:commons-lang3`

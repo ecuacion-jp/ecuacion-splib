@@ -70,6 +70,9 @@ class SplibOauth2JwtDecoderFactoryTest {
     rsaKey = new RSAKeyGenerator(2048).keyID("key").generate();
   }
 
+  // RestTemplate is still needed (see SplibOauth2JwtDecoderFactory):
+  // https://github.com/spring-projects/spring-security/issues/19027
+  @SuppressWarnings("removal")
   @BeforeEach
   void before() {
     RestTemplate restTemplate = new RestTemplate();
@@ -149,6 +152,9 @@ class SplibOauth2JwtDecoderFactoryTest {
         .isInstanceOf(BadJwtException.class);
   }
 
+  // RestTemplate is still needed (see SplibOauth2JwtDecoderFactory):
+  // https://github.com/spring-projects/spring-security/issues/19027
+  @SuppressWarnings("removal")
   @Test
   @DisplayName("a registration without the JWK set URI is rejected")
   void noJwkSetUri() {

@@ -27,18 +27,17 @@
 </head>
 <body>
 	<div layout:fragment="base-content" th:remove="tag">
-		<div class="mt-2 ml-3">
-			<div th:replace="~{bootstrap/components :: paragraphWithSubtitle('jp.ecuacion.splib.web.systemError.title', 'jp.ecuacion.splib.web.systemError.desc', '')}"></div>
-			<br>
-			<div style="text-align: center">
-				<div th:replace="~{bootstrap/components :: scriptButton('systemError', 'jp.ecuacion.splib.web.systemError.button.gotoLoginPage', '')}"></div>
-				<script th:with="urlPathTmp=${@environment.getProperty('jp.ecuacion.splib.web.home-page') ?: '/'},
-					urlPathWithOutContextPath=${#strings.startsWith(urlPathTmp, '/') ? urlPathTmp : '/' + urlPathTmp},
-					urlPath=@{${urlPathWithOutContextPath}}">
-					document.getElementById('systemError').addEventListener('click', function() {location.href='[[${urlPath}]]';});
-				</script>
-			</div>
-		</div>
+		<div th:replace="~{bootstrap/components :: paragraphWithSubtitle('jp.ecuacion.splib.web.systemError.title', 'jp.ecuacion.splib.web.systemError.desc', '')}"></div>
+		<div th:replace="~{bootstrap/components :: layoutCluster(~{ :: buttons}, 'justify=center,layoutItem=buttons')}"></div>
+		<script th:with="urlPathTmp=${@environment.getProperty('jp.ecuacion.splib.web.home-page') ?: '/'},
+			urlPathWithOutContextPath=${#strings.startsWith(urlPathTmp, '/') ? urlPathTmp : '/' + urlPathTmp},
+			urlPath=@{${urlPathWithOutContextPath}}">
+			document.getElementById('systemError').addEventListener('click', function() {location.href='[[${urlPath}]]';});
+		</script>
 	</div>
+
+	<th:block th:if="false"><div th:fragment="buttons" th:remove="tag">
+		<div th:replace="~{bootstrap/components :: scriptButton('systemError', 'jp.ecuacion.splib.web.systemError.button.gotoLoginPage', '')}"></div>
+	</div></th:block>
 </body>
 </html>

@@ -45,12 +45,6 @@
 	<!--/* options:
 		- componentId	Specifies 'id' attribute of the whole integrated component. 
 						As default id value is the same as the value of name for html controls.
-		- mt			Specifies the margin top value of the integrated component. 
-						When you set 'mt=3' to options, it turns into 'class="mt-3"'. It's valid only when createsComponentIdDiv == true.
-						It's implemented in addition to classappend because it's appended not to the main component, but to the most outside tag. 
-		- mb			Specifies the margin bottom value of the integrated component.
-						When you set 'mb=3' to options, it turns into 'class="mb-3"'. It's valid only when createsComponentIdDiv == true.
-						It's implemented in addition to classappend because it's appended not to the main component, but to the most outside tag. 
 		- layoutItem	(internal) Specifies the kind of the component used in a layoutStack (see 'layoutStack' fragment).
 						It turns into 'class="layout-item-xxx"'. It's valid only when createsComponentIdDiv == true.
 						Multiple designation allowed like 'layoutItem=heading,layoutItem=paragraph'
@@ -67,8 +61,6 @@
 	<div th:fragment="internalAllCommonComponent(contentsOfAllCommon, createsComponentIdDiv, options)" th:remove="tag">
 		<th:block th:with="
 				componentId=${#optUtil.getValueOrElse(options, 'componentId', null)}
-				,mtClass=${#optUtil.hasKey(options, 'mt') ? 'mt-' + #optUtil.getValue(options, 'mt') : ''}
-				,mbClass=${#optUtil.hasKey(options, 'mb') ? 'mb-' + #optUtil.getValue(options, 'mb') : ''}
 				,layoutItemClass=${#strings.arrayJoin(#strings.arrayPrepend(#optUtil.getValues(options, 'layoutItem'), 'layout-item-'), ' ')}
 				,classappend=' ' + ${#optUtil.getValuesInSpaceSeparetedFormat(options, 'classappend')}
 				,attr1Key=${#optUtil.getElementFromValuesOfPsvOrElse(options, 'attr', 0, 0, 'attr1')}, attr1Value=${#optUtil.getElementFromValuesOfPsv(options, 'attr', 0, 1)}
@@ -88,7 +80,7 @@
 				[[${#exUtil.systemError('Maximum number of option: attr is 10.')}]]
 			</th:block>
 			
-			<div th:if="${createsComponentIdDiv}" th:id="${componentId}" th:classappend="${mtClass} + ' ' + ${mbClass} + ' ' + ${layoutItemClass}">
+			<div th:if="${createsComponentIdDiv}" th:id="${componentId}" th:classappend="${layoutItemClass}">
 				<th:block th:replace="${contentsOfAllCommon}" />
 			</div>
 			<th:block th:if="${!createsComponentIdDiv}">
@@ -124,8 +116,8 @@
 	<!--/* 
 		Stacks components vertically. The spacing is decided by the container ('gap')
 		and the kind of each component ('layout-item-xxx' class), not by the margins of the components.
-		- The margins of the components directly inside it are ignored (including the options 'mt' and 'mb').
-		  Components nested deeper (like inputs inside a '.row') are not affected.
+		- Components have no outer margins of their own, so they stick together when they are put outside it.
+		- Margins written on the elements directly inside it (like class="mt-3") are ignored.
 		- Bootstrap grid ('.row' and 'col-*') can be used inside it as it is.
 		  Don't add 'gy-*' to the '.row' because the vertical spacing between the lines is given by the stack.
 		Usage: <div th:replace="~{bootstrap/components :: layoutStack(~{ :: myContents})}"></div>
@@ -185,7 +177,7 @@
 
 	<!--/* title */-->
 	<div th:fragment="title(title, options)" th:remove="tag">
- 		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: titleInternal}, ${'layoutItem=title,mt=3,mb=5,' + options})}"></div>
+ 		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: titleInternal}, ${'layoutItem=title,' + options})}"></div>
 
 		<th:block th:if="false"><div th:fragment="titleInternal" th:remove="tag">
 			<div class="fs-3" th:text="${titleString}"></div>
@@ -198,7 +190,7 @@
 										Used to show the subtitle in another color like 'border-danger'.
 	*/-->
 	<div th:fragment="subtitle(title, options)" th:remove="tag">
- 		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: subtitleInternal}, ${'layoutItem=heading,mt=5,mb=3,' + options})}"></div>
+ 		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: subtitleInternal}, ${'layoutItem=heading,' + options})}"></div>
 
 		<th:block th:if="false"><div th:fragment="subtitleInternal" th:remove="tag">
 			<div class="border-5 fs-5 fw-bold pt-1 pb-1 ps-3" style="border-left: solid;"
@@ -208,7 +200,7 @@
 
 	<!--/* paragraphWithSubtitle */-->
 	<div th:fragment="paragraphWithSubtitle(title, message, options)" th:remove="tag">
- 		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: paragraphWithSubtitleInternal}, ${'layoutItem=heading,layoutItem=paragraph,mt=5,mb=3,' + options})}"></div>
+ 		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: paragraphWithSubtitleInternal}, ${'layoutItem=heading,layoutItem=paragraph,' + options})}"></div>
 
 		<th:block th:if="false"><div th:fragment="paragraphWithSubtitleInternal" th:remove="tag">
  			<div th:replace="~{ :: subtitleInternal}"></div>
@@ -218,7 +210,7 @@
 	
 	<!--/* subsubtitle  */-->
 	<div th:fragment="subsubtitle(title, options)" th:remove="tag">
-		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: subsubtitleInternal}, ${'layoutItem=subheading,mt=5,mb=3,' + options})}"></div>
+		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: subsubtitleInternal}, ${'layoutItem=subheading,' + options})}"></div>
 
 		<th:block th:if="false"><div th:fragment="subsubtitleInternal" th:remove="tag">
 			<div>
@@ -231,7 +223,7 @@
 
 	<!--/* paragraphWithSubsubtitle */-->
 	<div th:fragment="paragraphWithSubsubtitle(title, message, options)" th:remove="tag">
- 		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: paragraphWithSubsubtitleInternal}, ${'layoutItem=subheading,layoutItem=paragraph,mb=3,' + options})}"></div>
+ 		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: paragraphWithSubsubtitleInternal}, ${'layoutItem=subheading,layoutItem=paragraph,' + options})}"></div>
 
 		<th:block th:if="false"><div th:fragment="paragraphWithSubsubtitleInternal" th:remove="tag">
  			<div th:replace="~{ :: subsubtitleInternal}"></div>
@@ -241,7 +233,7 @@
 	
 	<!--/* paragraph */-->
 	<div th:fragment="paragraph(message, options)" th:remove="tag">
- 		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: paragraphInternal}, ${'layoutItem=paragraph,mt=3,' + options})}"></div>
+ 		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: paragraphInternal}, ${'layoutItem=paragraph,' + options})}"></div>
 
 		<th:block th:if="false"><div th:fragment="paragraphInternal" th:remove="tag">
 			<div th:replace="~{ :: paragraphTextInternal('')}"></div>
@@ -250,7 +242,7 @@
 	
 	<!--/* referenceBox */-->
 	<div th:fragment="referenceBox(title, message, options)" th:remove="tag">
- 		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: referenceBoxInternal}, ${'mt=4,' + options})}"></div>
+ 		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: referenceBoxInternal}, ${options})}"></div>
 
 		<th:block th:if="false"><div th:fragment="referenceBoxInternal" th:remove="tag">
 			<th:block th:if="${!#strings.isEmpty(titleString)}"><code class="text-dark" th:text="'[' + ${titleString} + ']'"></code></th:block>
@@ -261,17 +253,18 @@
 	</div>
 
 	<!--/* box. space enclosed by a frame. */-->
+	<!--/* The title, the message and boxContents are stacked (see 'layoutStack' above), so boxContents don't need to designate margins. */-->
 	<div th:fragment="box(boxContents, title, message, options)" th:remove="tag">
  		<div th:replace="~{ :: internalMessageCommonComponent(~{ :: boxInternal}, ${options})}"></div>
 
 		<th:block th:if="false"><div th:fragment="boxInternal" th:remove="tag">
-			<div class="border mt-3">
-				<div class="m-3">
+			<div class="border">
+				<div class="m-3 layout-stack">
 					<th:block th:if="${!#strings.isEmpty(titleString)}">
-						<div class="fs-4 mb-3" th:text="${titleString}"></div>
+						<div class="fs-4" th:text="${titleString}"></div>
 					</th:block>
 					<th:block th:if="${!#strings.isEmpty(messageString)}">
-						<div class="mb-3" style="white-space: pre-wrap;" th:text="${messageString}"></div>
+						<div class="layout-item-paragraph" style="white-space: pre-wrap;" th:text="${messageString}"></div>
 					</th:block>
 
 					<th:block th:replace="${boxContents}" />
@@ -581,7 +574,7 @@
  		<div th:replace="~{ :: internalAllCommonComponent(~{ :: fragmentHorizontalLine}, true, ${'layoutItem=divider,' + options})}"></div>
 
 		<th:block th:if="false"><div th:fragment="fragmentHorizontalLine" th:remove="tag">
-			<hr class="mt-4 mb-4">
+			<hr class="m-0">
 		</div></th:block>
 	</div>
 
@@ -858,15 +851,6 @@
 	<div th:fragment="scriptButton(id, label, options)" th:remove="tag">
  		<div th:replace="~{ :: internalButtonCommonComponent(null, ${label}, false, 'id=' + ${id} + ',' + ${options})}"></div>
 	</div>
-	
-	<!--/* inter-button space */-->
-	<span th:fragment="interButtonSpace(options)" th:remove="tag">
-		<div th:replace="~{ :: internalAllCommonComponent(~{ :: fragmentInterButtonSpace}, false, ${options})}"></div>
-
-		<th:block th:if="false"><div th:fragment="fragmentInterButtonSpace" th:remove="tag">
-			<span>&nbsp;&nbsp;&nbsp;</span>
-		</div></th:block>
-	</span>
 	
 	<!--/* 
 		### base-page script components.

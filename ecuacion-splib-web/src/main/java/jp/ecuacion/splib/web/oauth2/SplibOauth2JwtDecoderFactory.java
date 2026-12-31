@@ -42,6 +42,10 @@ public class SplibOauth2JwtDecoderFactory implements JwtDecoderFactory<ClientReg
 
   private static final String MISSING_SIGNATURE_VERIFIER_ERROR_CODE = "missing_signature_verifier";
 
+  // NimbusJwtDecoder accepts only RestOperations, which is deprecated for removal.
+  // Move to RestClient when it's supported:
+  // https://github.com/spring-projects/spring-security/issues/19027
+  @SuppressWarnings("removal")
   private final RestOperations restOperations;
 
   /**
@@ -49,6 +53,7 @@ public class SplibOauth2JwtDecoderFactory implements JwtDecoderFactory<ClientReg
    *
    * @param restOperations the client to fetch the signing keys
    */
+  @SuppressWarnings("removal") // see the comment of the field
   public SplibOauth2JwtDecoderFactory(RestOperations restOperations) {
     this.restOperations = restOperations;
   }

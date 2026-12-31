@@ -107,6 +107,24 @@ class SpringMvcValidTest {
         .doesNotContain("must be less than");
   }
 
+  @Test
+  @DisplayName("Accept-Language decides the language of the messages")
+  void acceptLanguage() throws Exception {
+    mockMvc().perform(post("/request-body").header("Accept-Language", "ja")
+        .contentType(MediaType.APPLICATION_JSON).content(JSON)).andExpect(status().isBadRequest())
+        .andExpect(content().string("checkIn: 「チェックアウト日」より小さな値にしてください / "
+            + "companyName: 「法人予約」がtrueの場合は空欄以外にしてください"));
+  }
+
+  @Test
+  @DisplayName("@RequestBody List<@Valid X> (method validation): "
+      + "the same fields and messages for the element")
+  void listOfValidElements() throws Exception {
+    mockMvc().perform(post("/list").locale(Locale.ENGLISH)
+        .contentType(MediaType.APPLICATION_JSON).content("[" + JSON + "]"))
+        .andExpect(status().isBadRequest()).andExpect(content().string(EXPECTED));
+  }
+
   private static final String JSON = """
       {"checkIn": "2026-03-10", "checkOut": "2026-03-08", "corporate": true,
        "companyName": "", "guestName": "John"}
@@ -144,6 +162,11 @@ class SpringMvcValidTest {
       @PostMapping("/method-validation")
       String methodValidation(@Valid @RequestBody BookingForm form,
           @RequestParam @NotBlank String note) {
+        return "ok";
+      }
+
+      @PostMapping("/list")
+      String list(@RequestBody List<@Valid BookingForm> forms) {
         return "ok";
       }
 

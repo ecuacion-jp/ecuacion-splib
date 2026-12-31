@@ -176,7 +176,7 @@
 	<!--/* Nothing is output when there's no message to show, so that it doesn't make a space in the layoutStack. */-->
 	<th:block th:if="false"><div th:fragment="messages(options)" th:remove="tag" th:if="${!(noMessages != null && noMessages)}">
 		<th:block th:if="${param.error != null or param.logoutDone != null or param.accessDenied != null or param.notFound != null
-				or param.switchUserFailure != null or param.logoutDoneBecauseMailAddressChanged != null
+				or param.switchUserFailure != null or param.logoutDoneBecauseMailAddressChanged != null or param.logoutDoneBecauseAccountChanged != null
 				or param.oauth2Error != null or param.oauth2Rejected != null
 				or param.switchUserSuccess != null or param.switchUserExit != null
 				or param.keySet().contains('success') or (needsSuccessMessage != null and needsSuccessMessage)
@@ -191,7 +191,7 @@
 				<!--/* error */-->
 				<div class="all-error-messages-list-wrapper text-danger"
 						th:if="${param.error != null or param.logoutDone != null or param.accessDenied != null or param.notFound != null
-								or param.switchUserFailure != null or param.logoutDoneBecauseMailAddressChanged != null
+								or param.switchUserFailure != null or param.logoutDoneBecauseMailAddressChanged != null or param.logoutDoneBecauseAccountChanged != null
 								or param.oauth2Error != null or param.oauth2Rejected != null}">
 					<div class="bg-color-msg-error-bg p-2 rounded-1">
 						<div th:if="${param.error}" style="white-space: pre-wrap;" th:text="#{jp.ecuacion.splib.web.login.message.error}"></div>
@@ -202,6 +202,8 @@
 						<div th:if="${param.switchUserFailure}" style="white-space: pre-wrap;" th:text="#{jp.ecuacion.splib.web.switchUser.failure}"></div>
 						<!--/* mailAddress changed */-->
 						<div th:if="${param.logoutDoneBecauseMailAddressChanged}" style="white-space: pre-wrap;" th:text="#{jp.ecuacion.splib.web.login.message.logoutDoneBecauseMailAddressChanged}"></div>
+						<!--/* logged out by the session check (SplibLoginSessionCheck) */-->
+						<div th:if="${param.logoutDoneBecauseAccountChanged}" style="white-space: pre-wrap;" th:text="#{jp.ecuacion.splib.web.login.message.logoutDoneBecauseAccountChanged}"></div>
 						<!--/* OAuth2 login failure */-->
 						<div th:if="${param.oauth2Error}" style="white-space: pre-wrap;" th:text="#{jp.ecuacion.splib.web.login.message.oauth2Error}"></div>
 						<div th:if="${param.oauth2Rejected}" style="white-space: pre-wrap;" th:text="#{jp.ecuacion.splib.web.login.message.oauth2Rejected}"></div>

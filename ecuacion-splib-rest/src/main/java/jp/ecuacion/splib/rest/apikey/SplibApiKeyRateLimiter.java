@@ -40,12 +40,12 @@ import org.springframework.core.env.Environment;
  *     parsing {@code X-Forwarded-For} here (a header any direct caller can also set, so trusting
  *     it blindly would let an attacker spoof a fresh IP on every request and bypass this
  *     entirely), deployments behind a trusted reverse proxy should enable Spring Boot's own
- *     {@code server.forward-headers-strategy=native} instead, so {@code getRemoteAddr()} itself
- *     already reflects the real client IP by the time it reaches here. {@code native} (Tomcat's
- *     {@code RemoteIpValve}) trusts the header only from the internal proxies and takes the
- *     address from the right. Don't use {@code framework} ({@code ForwardedHeaderFilter}): it
- *     takes the left-most address of the header from any caller, which the client can choose
- *     when the proxy appends to the header.</p>
+ *     {@code server.request.header.forwarded.strategy=web-server} instead, so
+ *     {@code getRemoteAddr()} itself already reflects the real client IP by the time it reaches
+ *     here. {@code web-server} (Tomcat's {@code RemoteIpValve}) trusts the header only from
+ *     the internal proxies and takes the address from the right. Don't use {@code framework}
+ *     ({@code ForwardedHeaderFilter}): it takes the left-most address of the header from any
+ *     caller, which the client can choose when the proxy appends to the header.</p>
  *
  * <p>At most {@link #DEFAULT_MAX_IPS} IPs are kept. When it's full even after removing the stale
  *     ones (many IPs are failing in a short time, which means an attack), the failures of an IP
